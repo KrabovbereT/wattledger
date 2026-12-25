@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>WattLedger — презентация программы</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 12mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; color: #1c1e26; margin: 0; font-size: 11.5px; line-height: 1.5; }
+  .page { page-break-after: always; min-height: 262mm; position: relative; padding-bottom: 6mm; }
+  .page:last-child { page-break-after: auto; }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 0 0 10px; color: #0f1117; border-bottom: 2px solid #38bdf8; padding-bottom: 6px; }
+  h3 { font-size: 13.5px; margin: 12px 0 4px; color: #123; }
+  p { margin: 5px 0; }
+  ul { margin: 5px 0; padding-left: 18px; }
+  li { margin: 3px 0; }
+  .muted { color: #62697a; }
+  .kicker { color: #0284c7; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 10.5px; }
+  .cover { background: linear-gradient(135deg, #0b1220 0%, #101828 55%, #0b2536 100%); color: #e8ecf4; border-radius: 10px; padding: 26mm 14mm 14mm; min-height: 262mm; }
+  .cover h1 { font-size: 44px; color: #fff; }
+  .cover .sub { font-size: 16px; color: #9fd8ff; margin-bottom: 14px; }
+  .cover .ver { display: inline-block; background: #16324a; border: 1px solid #2b5876; color: #bfe3ff; border-radius: 6px; padding: 3px 10px; font-size: 11px; margin-bottom: 18px; }
+  .cover img { width: 100%; border-radius: 8px; border: 1px solid #2b3a4d; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .cols { display: flex; gap: 10px; }
+  .cols > div { flex: 1; }
+  .card { background: #f4f7fb; border: 1px solid #dde5f0; border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+  .card b { color: #0b3550; }
+  figure { margin: 8px 0; }
+  figure img { width: 100%; border-radius: 6px; border: 1px solid #c9d3e0; box-shadow: 0 4px 14px rgba(10,20,40,.18); }
+  figcaption { font-size: 10px; color: #62697a; margin-top: 4px; }
+  .figrow { display: flex; gap: 8px; }
+  .figrow figure { flex: 1; margin: 6px 0; }
+  .figrow figure img { max-height: 235px; object-fit: contain; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 11px; }
+  th, td { border: 1px solid #d5deea; padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #e8f0fa; }
+  .step { display: flex; gap: 8px; margin: 6px 0; align-items: flex-start; }
+  .step .n { flex: 0 0 22px; height: 22px; border-radius: 50%; background: #0284c7; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .footer { position: absolute; bottom: 0; left: 0; right: 0; font-size: 9px; color: #9aa3b2; display: flex; justify-content: space-between; }
+  svg text { font-family: 'Segoe UI', system-ui, sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- ============ СТРАНИЦА 1: ОБЛОЖКА ============ -->
+<div class="page cover">
+  <div class="kicker" style="color:#7cc4f0">Презентация программы</div>
+  <h1>⚡ WattLedger</h1>
+  <div class="sub">Учёт энергопотребления компьютера: кВт·ч и рубли —<br>помоментально по компонентам и суммарно из розетки</div>
+  <div class="ver">Версия 1.5.1 · Windows 10/11 x64 · служба + приложение + виджет</div>
+  <img src="shot_energy.png" alt="Главный экран WattLedger">
+  <div class="footer" style="color:#7d8aa0"><span>WattLedger</span><span>декабрь 2026</span></div>
+</div>
+
+<!-- ============ СТРАНИЦА 2: НАЗНАЧЕНИЕ ============ -->
+<div class="page">
+  <h2>1. Для чего программа</h2>
+  <p><b>WattLedger</b> показывает, сколько электроэнергии потребляет компьютер прямо сейчас и за период,
+     и переводит это в рубли по заданному тарифу. В отличие от «общего» счётчика в комнате программа
+     разбирает потребление по компонентам — видно, во что именно уходит энергия.</p>
+  <div class="cols">
+    <div class="card"><b>Помоментальный учёт.</b> Мощность ЦП, ГП, памяти, дисков, сети, платы,
+      мониторов и внешней периферии — в ваттах, с живыми графиками-волнами.</div>
+    <div class="card"><b>Баланс DC → AC.</b> С учётом КПД блока питания программа считает, сколько
+      реально уходит из розетки, и потери БП как тепло.</div>
+    <div class="card"><b>Копчение кВт·ч и ₽.</b> Сегодня / вчера / месяц / год и всё время; тариф
+      настраивается, стоимость считается автоматически.</div>
+    <div class="card"><b>Фоновая работа.</b> Служба Windows копит статистику даже без открытого окна;
+      приложение живёт в трее, виджет — на рабочем столе.</div>
+  </div>
+  <h3>Что измеряется</h3>
+  <table>
+    <tr><th>Компонент</th><th>Источник данных</th><th>Что показывается</th></tr>
+    <tr><td>ЦП</td><td>датчик/оценка (AMD μPD)</td><td>загрузка %, частота, температура, мощность (Вт)</td></tr>
+    <tr><td>ГП</td><td>AMD ADL2 (плата)</td><td>загрузка %, частоты, температура, мощность платы</td></tr>
+    <tr><td>Память</td><td>модель DDR4 + загрузка</td><td>занято ГБ, % загрузки, мощность</td></tr>
+    <tr><td>Диски, сеть</td><td>SMART/активность</td><td>загрузка %, температура, мощность</td></tr>
+    <tr><td>Питание</td><td>расчёт от измеренного DC</td><td>AC из розетки, потери БП, рубли/час</td></tr>
+  </table>
+  <p class="muted">Программа не «взламывает» счётчики: она измеряет то, что видно системе, и честно
+     помечает оценки (например, мощность ЦП помечается «(оценка)»).</p>
+  <div class="footer"><span>WattLedger · назначение</span><span>стр. 2</span></div>
+</div>
+
+<!-- ============ СТРАНИЦА 3: АРХИТЕКТУРА ============ -->
+<div class="page">
+  <h2>2. Устройство и потоки данных</h2>
+  <svg viewBox="0 0 720 330" width="100%" style="margin:4px 0">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#0284c7"/>
+      </marker>
+    </defs>
+    <rect x="10" y="20" width="200" height="120" rx="8" fill="#eef6fd" stroke="#7fb8dc"/>
+    <text x="110" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#0b3550">Датчики системы</text>
+    <text x="110" y="64" text-anchor="middle" font-size="11" fill="#33465e">ЦП · ГП · память</text>
+    <text x="110" y="82" text-anchor="middle" font-size="11" fill="#33465e">диски · сеть · плата</text>
+    <text x="110" y="100" text-anchor="middle" font-size="11" fill="#33465e">мониторы · периферия</text>
+    <text x="110" y="122" text-anchor="middle" font-size="10" fill="#62697a">опрос раз в 1 с</text>
+
+    <rect x="260" y="10" width="200" height="140" rx="8" fill="#e9f7ee" stroke="#6fbf8f"/>
+    <text x="360" y="32" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">Служба WattLedgerService</text>
+    <text x="360" y="54" text-anchor="middle" font-size="11" fill="#2f5e43">накопление в базе (SQLite)</text>
+    <text x="360" y="72" text-anchor="middle" font-size="11" fill="#2f5e43">снимки по WebSocket</text>
+    <text x="360" y="90" text-anchor="middle" font-size="11" fill="#2f5e43">итоги: сутки/месяц/год</text>
+    <text x="360" y="108" text-anchor="middle" font-size="11" fill="#2f5e43">накопленный uptime ПК</text>
+    <text x="360" y="130" text-anchor="middle" font-size="10" fill="#62697a">автозапуск: AUTO_START</text>
+
+    <rect x="510" y="10" width="200" height="66" rx="8" fill="#fdf3e7" stroke="#d9a866"/>
+    <text x="610" y="32" text-anchor="middle" font-size="13" font-weight="700" fill="#7c4a12">Главное окно (WebView2)</text>
+    <text x="610" y="52" text-anchor="middle" font-size="11" fill="#7a5a33">графики, экраны, настройки</text>
+
+    <rect x="510" y="86" width="200" height="64" rx="8" fill="#f3eefd" stroke="#a78bda"/>
+    <text x="610" y="108" text-anchor="middle" font-size="13" font-weight="700" fill="#4c2a85">Виджет на рабочем столе</text>
+    <text x="610" y="128" text-anchor="middle" font-size="11" fill="#5d4a80">мощность, часы, закрепление 📌</text>
+
+    <line x1="210" y1="80" x2="256" y2="80" stroke="#0284c7" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="460" y1="43" x2="506" y2="43" stroke="#0284c7" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="460" y1="118" x2="506" y2="118" stroke="#0284c7" stroke-width="2" marker-end="url(#arr)"/>
+    <text x="483" y="34" text-anchor="middle" font-size="10" fill="#0284c7">WS</text>
+    <text x="483" y="110" text-anchor="middle" font-size="10" fill="#0284c7">WS</text>
+
+    <rect x="260" y="180" width="200" height="60" rx="8" fill="#f4f4f6" stroke="#b9c0cc"/>
+    <text x="360" y="202" text-anchor="middle" font-size="12" font-weight="700" fill="#333c4a">База накоплений</text>
+    <text x="360" y="222" text-anchor="middle" font-size="11" fill="#5b6472">кВт·ч и ₽ по дням/месяцам/годам</text>
+
+    <rect x="260" y="260" width="450" height="56" rx="8" fill="#eef2f8" stroke="#9fb2c8"/>
+    <text x="485" y="282" text-anchor="middle" font-size="12" font-weight="700" fill="#2c4a6e">Автозапуск после перезагрузки</text>
+    <text x="485" y="302" text-anchor="middle" font-size="11" fill="#41546b">служба — AUTO_START · приложение — ключ Run с «--boot» (трей + виджет на месте)</text>
+
+    <line x1="360" y1="150" x2="360" y2="176" stroke="#0284c7" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="360" y1="240" x2="360" y2="256" stroke="#9fb2c8" stroke-width="2" marker-end="url(#arr)"/>
+  </svg>
+  <div class="cols">
+    <div class="card"><b>Служба</b> — сердце учёта: опрашивает датчики раз в секунду, копит киловатт-часы
+      в базе и раздаёт снимки по WebSocket. Работает без открытого окна.</div>
+    <div class="card"><b>Приложение</b> — интерфейс (WebView2): главное окно и виджет. Без службы переходит
+      в демо-режим и честно об этом сообщает.</div>
+    <div class="card"><b>Каналы</b> — WS-снимки (живые данные), HTTP-маячок <span class="muted">GET /c?m=state</span>
+      (состояние окон для виджета), файлы настроек в %APPDATA%.</div>
+  </div>
+  <div class="footer"><span>WattLedger · архитектура</span><span>стр. 3</span></div>
+</div>
+
+<!-- ============ СТРАНИЦА 4: УСТАНОВКА ============ -->
+<div class="page">
+  <h2>3. Установка</h2>
+  <div class="step"><div class="n">1</div><div>Запустите <b>Wattledger-Setup-x64.exe</b> и подтвердите запрос UAC.
+    Файлы ставятся в <span class="muted">C:\Program Files\WattLedger</span>.</div></div>
+  <div class="step"><div class="n">2</div><div>Установщик регистрирует службу <b>WattLedgerService</b> с автозапуском
+    и ключ автозапуска приложения в ветке Run (<span class="muted">--boot</span>).</div></div>
+  <div class="step"><div class="n">3</div><div>После перезагрузки Windows служба поднимается сама; приложение стартует
+    свёрнутым в трей, а виджет возвращается на сохранённое место и восстанавливает закрепление 📌.</div></div>
+  <div class="step"><div class="n">4</div><div>Откройте приложение из трея (🗂 Трей → Показать). При запущенной службе
+    статус-бар показывает «служба подключена (WS)»; без службы включается демо-режим.</div></div>
+  <div class="step"><div class="n">5</div><div>Обновление — тот же установщик поверх старой версии: настройки и накопленная
+    статистика сохраняются, версия в заголовке меняется автоматически.</div></div>
+  <h3>Что ставится на диск</h3>
+  <table>
+    <tr><th>Файл / объект</th><th>Назначение</th></tr>
+    <tr><td>wattledger-service.exe</td><td>служба учёта и накоплений</td></tr>
+    <tr><td>wattledger-app.exe</td><td>главное окно, трей и виджет</td></tr>
+    <tr><td>%APPDATA%\WattLedger\</td><td>настройки, позиция и закрепление виджета</td></tr>
+    <tr><td>%ProgramData%\WattLedger\</td><td>база накоплений и накопленный uptime</td></tr>
+  </table>
+  <p class="muted">Удаление: «Приложения и компоненты» → WattLedger; ключи автозапуска и служба удаляются вместе
+     с программой (флаг uninsdeletevalue в инсталляторе).</p>
+  <div class="footer"><span>WattLedger · установка</span><span>стр. 4</span></div>
+</div>
+
+<!-- ============ СТРАНИЦА 5: ЭКРАН ЭНЕРГОУЧЁТ ============ -->
+<div class="page">
+  <h2>4. Экран «Энергоучёт»</h2>
+  <figure>
+    <img src="shot_energy.png" alt="Экран энергоучёта">
+    <figcaption>Карточки сверху: что уходит сейчас, потери БП и накоплено сегодня. Ниже — волны потребления
+      за выбранное окно (60 с / 5 мин / 15 мин / 1 ч) и баланс питания.</figcaption>
+  </figure>
+  <ul>
+    <li><b>«Сейчас из розетки»</b> — полная мощность AC с учётом КПД БП и периферии, рядом — рубли в час.</li>
+    <li><b>«Потери блока питания»</b> — нагрев БП: разница между DC и AC при текущей нагрузке.</li>
+    <li><b>«Сегодня накоплено»</b> — кВт·ч и ₽ за сутки, плюс Yesterday/месяц.</li>
+    <li><b>Волны</b> — пять линий: ЦП, ГП, память+диски, потери БП, периферия и суммарная AC; наведите курсор
+      для расшифровки значения в точке.</li>
+    <li><b>Блок питания (PSU)</b> — нагрузка на БП, вход AC, оптимизация КПД.</li>
+  </ul>
+  <div class="figrow">
+    <figure><img src="user_charts.png" alt="Крупный план волн"><figcaption>Плавные волны: скользящее среднее
+      гасит пику отдельных тиков, кривые Безье убирают «зигзаг».</figcaption></figure>
+    <figure><img src="user_sidebar.png" alt="Боковая панель"><figcaption>Боковая панель: живые мини-графики
+      каждого компонента, включая «Память».</figcaption></figure>
+  </div>
+  <div class="footer"><span>WattLedger · энергоучёт</span><span>стр. 5</span></div>
+</div>
+
+<!-- ============ СТРАНИЦА 6: КОМПОНЕНТЫ ============ -->
+<div class="page">
+  <h2>5. Экраны компонентов</h2>
+  <div class="figrow">
+    <figure><img src="shot_cpu.png" alt="Экран ЦП"><figcaption>ЦП: загрузка, частота, температура и графики ядер.</figcaption></figure>
+    <figure><img src="shot_gpu.png" alt="Экран ГП"><figcaption>ГП: загрузка, частоты, температура, мощность платы.</figcaption></figure>
+  </div>
+  <div class="figrow">
+    <figure><img src="shot_components.png" alt="Экран компонентов"><figcaption>Компоненты: сводная таблица мощностей
+      DC и их доля в потреблении.</figcaption></figure>
+    <figure><img src="shot_history.png" alt="Экран истории"><figcaption>История: кВт·ч и ₽ по дням, месяцам и годам.</figcaption></figure>
+  </div>
+  <p>Переключение экранов — кнопки тулбара: ▦ ЦП · 〰 ГП · ⚡ энергоучёт · ↺ история · ❖ компоненты · ⚙ параметры.
+     Клик по строке боковой панели открывает экран компонента.</p>
+  <div class="footer"><span>WattLedger · компоненты</span><span>стр. 6</span></div>
+</div>
+
+<!-- ============ СТРАНИЦА 7: НАСТРОЙКА ============ -->
+<div class="page">
+  <h2>6. Настройка программы</h2>
+  <figure>
+    <img src="shot_settings.png" alt="Экран параметров">
+    <figcaption>Экран «Параметры»: тариф, питание и периферия — всё, что нужно один раз задать под свой ПК.</figcaption>
+  </figure>
+  <table>
+    <tr><th>Параметр</th><th>Где и зачем</th></tr>
+    <tr><td>Тариф, ₽/кВт·ч</td><td>пересчёт кВт·ч в рубли во всех карточках и истории</td></tr>
+    <tr><td>КПД блока питания</td><td>пересчёт DC в AC и оценка потерь на нагрев</td></tr>
+    <tr><td>Мониторы (число и Вт/шт.)</td><td>добавление изображения в общий баланс AC</td></tr>
+    <tr><td>Внешняя периферия, Вт</td><td>колонки, зарядки и прочее, что не видно системе</td></tr>
+    <tr><td>Мощность платы / памяти</td><td>режим «оценка» или ручное значение в ваттах</td></tr>
+    <tr><td>Адрес службы (WS)</td><td>если служба на другой машине или порту</td></tr>
+  </table>
+  <h3>Виджет и трей</h3>
+  <ul>
+    <li><b>📌 Закрепить на рабочем столе</b> — виджет уходит под иконки (на обои); кнопка 📌 в виджете снимает
+      закрепление. Состояние и позиция хранятся в файлах и переживают перезагрузку.</li>
+    <li><b>Трей</b> — 🗂 показать/скрыть главное окно, ▣ показать/скрыть виджет, ✕ выход из приложения.</li>
+    <li><b>Окна после перезагрузки</b> — главное окно стартует свёрнутым в трей, виджет — на прежнем месте и
+      закреплённым, как до выключения.</li>
+  </ul>
+  <div class="footer"><span>WattLedger · настройка</span><span>стр. 7</span></div>
+</div>
+
+<!-- ============ СТРАНИЦА 8: ОБНОВЛЕНИЯ ============ -->
+<div class="page">
+  <h2>7. Обновления и версии</h2>
+  <ul>
+    <li><b>Номер версии в интерфейсе берётся из сборки.</b> Приложение внедряет в интерфейс собственную версию
+      (CARGO_PKG_VERSION): заголовок, статус-бар и панель «Компоненты» всегда показывают фактическую версию
+      программы, а не зашитый в разметку номер.</li>
+    <li><b>Установка обновления</b> — запуск нового установщика поверх старой версии: файлы и служба заменяются,
+      настройки и накопленная статистика сохраняются.</li>
+    <li><b>Накопленный счётчик времени работы ПК</b> не сбрасывается при перезагрузках: служба хранит сумму
+      работы всех загрузок и продолжает её после рестарта.</li>
+  </ul>
+  <h3>Журнал изменений (выдержки)</h3>
+  <table>
+    <tr><th>Версия</th><th>Содержание</th></tr>
+    <tr><td>1.5.1</td><td>подпись под графиком энергоучёта: подсказка и переключатель окна разведены по краям</td></tr>
+    <tr><td>1.5.0</td><td>живая ячейка «Память» в боковой панели; плавные волны на всех графиках</td></tr>
+    <tr><td>1.4.0</td><td>накопительный счётчик времени работы; версия в интерфейсе из сборки</td></tr>
+    <tr><td>1.3.0</td><td>состояние виджета и автозапуск приложения после перезагрузки</td></tr>
+    <tr><td>1.1.0</td><td>первый релиз: экраны, виджет, установщик</td></tr>
+  </table>
+  <p class="muted">Полный журнал — в файлах CHANGELOG.md и installer/changelog.md репозитория проекта.</p>
+  <div class="footer"><span>WattLedger · обновления</span><span>стр. 8</span></div>
+</div>
+
+<!-- ============ СТРАНИЦА 9: ОГРАНИЧЕНИЯ ============ -->
+<div class="page">
+  <h2>8. Честно об источниках данных и ограничениях</h2>
+  <ul>
+    <li><b>Мощность ЦП</b> на этой платформе берётся оценкой и помечается «(оценка)»; температура и частота —
+      настоящие.</li>
+    <li><b>Мощность ГП</b> — данные датчиков платы (AMD ADL2); при отсутствии датчика программа честно пишет
+      «оценка (сенсор недоступен)».</li>
+    <li><b>Диски и Ethernet</b> показывают активность; в покое загрузка 0% и линия графика плоская у нижнего
+      края — это настоящий простой, а не поломка.</li>
+    <li><b>Демо-режим</b>: если служба не запущена, интерфейс работает на синтетических данных и показывает
+      жёлтый статус «демо-режим».</li>
+    <li><b>Накопленный uptime</b> считается от установки версии с накопителем (1.4.0): до этого перезагрузки
+      в сумму не входят.</li>
+  </ul>
+  <h3>Куда смотреть при вопросах</h3>
+  <table>
+    <tr><th>Симптом</th><th>Что проверить</th></tr>
+    <tr><td>«демо-режим» в статус-баре</td><td>служба WattLedgerService запущена? порт 8765 свободен?</td></tr>
+    <tr><td>виджет не при загрузке</td><td>ключ автозапуска Run с «--boot»; файл widget_pin.txt</td></tr>
+    <tr><td>потолки/провалы мощностей</td><td>оценки помечены; сверьте с тестером розетки</td></tr>
+  </table>
+  <p style="margin-top:14px" class="muted">WattLedger — открытый проект: исходники, сборка и установщик
+     описаны в SPEC.md, PLAN.md и PROGRESS.md репозитория.</p>
+  <div class="footer"><span>WattLedger · ограничения</span><span>стр. 9</span></div>
+</div>
+
+</body>
+</html>

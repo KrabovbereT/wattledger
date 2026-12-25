@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WattLedger v1.9.1 — презентация программы</title>
+<style>
+  :root{
+    --bg0:#0d0d10; --bg1:#141418; --panel:#18181c; --panel2:#101014;
+    --line:#2e2e38; --text:#e8e8ee; --muted:#9a9aa8;
+    --amber:#fbbf24; --cyan:#38bdf8; --green:#4ade80; --pink:#f43f5e;
+    --orange:#fb923c; --purple:#818cf8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:linear-gradient(160deg,var(--bg0) 0%,var(--bg1) 100%);
+    color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,"Arial",sans-serif;
+    overflow:hidden;
+  }
+  /* ---------- Каркас презентации ---------- */
+  #deck{position:relative;width:100%;height:100%}
+  .slide{
+    position:absolute;inset:0;display:none;
+    padding:48px 64px 84px;overflow:auto;
+    animation:fadein .28s ease;
+  }
+  .slide.active{display:flex;flex-direction:column}
+  @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  h1{font-size:44px;line-height:1.15;font-weight:700}
+  h2{font-size:30px;font-weight:700;margin-bottom:6px}
+  h2 .accent{color:var(--amber)}
+  .sub{color:var(--muted);font-size:16px;margin-bottom:22px}
+  .cols{display:flex;gap:22px;flex:1;min-height:0}
+  .col{flex:1;min-width:0}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:16px 18px;margin-bottom:14px;
+  }
+  .card h3{font-size:16px;margin-bottom:8px;color:var(--amber)}
+  .card.c-cyan h3{color:var(--cyan)} .card.c-green h3{color:var(--green)}
+  .card.c-pink h3{color:var(--pink)} .card.c-orange h3{color:var(--orange)}
+  ul{list-style:none}
+  li{position:relative;padding-left:18px;margin:7px 0;font-size:14.5px;line-height:1.45;color:var(--text)}
+  li::before{content:"";position:absolute;left:2px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--cyan)}
+  li.amber::before{background:var(--amber)} li.green::before{background:var(--green)}
+  li.pink::before{background:var(--pink)} li.orange::before{background:var(--orange)}
+  li.mut::before{background:var(--muted)}
+  b, strong{color:#fff}
+  .tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.a{color:var(--amber);border-color:#5b4a17} .tag.c{color:var(--cyan);border-color:#17415b}
+  .tag.g{color:var(--green);border-color:#1d5b2d} .tag.p{color:var(--pink);border-color:#5b1726}
+  code, .mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:.92em;color:var(--cyan);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{color:var(--muted);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:6px 8px;border-bottom:1px solid #23232b;vertical-align:top}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  /* ---------- Навигация ---------- */
+  #hud{
+    position:fixed;left:0;right:0;bottom:0;height:56px;z-index:50;
+    display:flex;align-items:center;gap:14px;padding:0 22px;
+    background:rgba(13,13,16,.88);backdrop-filter:blur(6px);border-top:1px solid var(--line);
+  }
+  #hud button{
+    background:var(--panel);color:var(--text);border:1px solid var(--line);
+    border-radius:8px;padding:7px 16px;font-size:14px;cursor:pointer;font-family:inherit;
+  }
+  #hud button:hover{border-color:var(--amber);color:var(--amber)}
+  #counter{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
+  #dots{display:flex;gap:7px;align-items:center;flex:1;justify-content:center;flex-wrap:wrap}
+  .dot{width:10px;height:10px;border-radius:50%;background:#33333d;cursor:pointer;transition:all .15s}
+  .dot:hover{background:var(--cyan)}
+  .dot.on{background:var(--amber);transform:scale(1.25)}
+  #hint{font-size:12px;color:var(--muted);white-space:nowrap}
+  #progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--amber),var(--orange));z-index:60;transition:width .25s}
+  /* ---------- Титульный ---------- */
+  .title-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px}
+  .logo{filter:drop-shadow(0 0 24px rgba(251,191,36,.35))}
+  .ver-pill{font-size:15px;color:var(--amber);border:1px solid #5b4a17;border-radius:999px;padding:4px 16px;background:rgba(251,191,36,.07)}
+  .slogan{font-size:20px;color:var(--text)}
+  .plat{color:var(--muted);font-size:14px}
+  /* ---------- Мокапы ---------- */
+  .mock{background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px}
+  .mock .tb{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .mock .tb .t{color:var(--amber);font-weight:600}
+  .mock .tb .m{color:var(--muted)}
+  .mock .tb .w{margin-left:auto;color:var(--muted)}
+  .mock .body{display:flex;min-height:210px}
+  .mock .side{width:132px;border-right:1px solid var(--line);padding:8px;background:var(--panel)}
+  .mock .side .it{padding:6px 8px;border-radius:6px;margin-bottom:4px;color:var(--muted)}
+  .mock .side .it.on{background:#20202a;color:var(--text);border:1px solid var(--line)}
+  .mock .side .it b{display:block;font-size:11px;color:var(--text)}
+  .mock .side .it span{font-size:10px}
+  .mock .main{flex:1;padding:10px;display:flex;flex-direction:column;gap:8px}
+  .kpi-row{display:flex;gap:8px}
+  .kpi{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .kpi .l{color:var(--muted);font-size:10.5px}
+  .kpi .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi .s{color:var(--muted);font-size:10px}
+  .chartbox{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;flex:1}
+  .chartbox .ch-t{color:var(--muted);font-size:10.5px;margin-bottom:4px}
+  /* виджет */
+  .widget-mock{width:300px;background:rgba(16,16,20,.92);border:1px solid #3a3a46;border-radius:12px;padding:12px 14px;font-size:12px;box-shadow:0 16px 42px rgba(0,0,0,.6)}
+  .widget-mock.pinned{border-color:var(--green)}
+  .widget-mock .h{display:flex;justify-content:space-between;color:var(--amber);font-weight:600;margin-bottom:6px}
+  .widget-mock .h .b{color:var(--muted);font-weight:400}
+  .widget-mock .big{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0}
+  .widget-mock .big .w{font-size:26px;font-weight:700}
+  .widget-mock .big .c{color:var(--green);font-weight:700}
+  .widget-mock .row{display:flex;justify-content:space-between;color:var(--muted);margin-top:3px}
+  .widget-mock .row b{color:var(--text)}
+  .widget-mock .bd{display:flex;gap:6px;margin-top:8px}
+  .widget-mock .bd div{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 6px;text-align:center}
+  .widget-mock .bd .l{color:var(--muted);font-size:10px}
+  /* схема */
+  .flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+  .fnode{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:128px;text-align:center}
+  .fnode b{display:block;font-size:13px}
+  .fnode span{color:var(--muted);font-size:11px}
+  .farrow{display:flex;align-items:center;color:var(--amber);font-size:20px;padding:0 8px}
+  .steps{counter-reset:st}
+  .steps .st{position:relative;padding-left:34px;margin:9px 0;font-size:14px;line-height:1.45}
+  .steps .st::before{counter-increment:st;content:counter(st);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;background:var(--amber);color:#000;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .foot-note{margin-top:auto;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:10px}
+  @media (max-width:1100px){
+    .slide{padding:28px 26px 84px}
+    h1{font-size:34px} h2{font-size:24px}
+    .cols{flex-direction:column;overflow:auto}
+    #hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="deck">
+
+<!-- ================= СЛАЙД 1: ТИТУЛЬНЫЙ ================= -->
+<section class="slide active" id="s1">
+  <div class="title-wrap">
+    <svg class="logo" width="120" height="120" viewBox="0 0 120 120" aria-label="Логотип WattLedger">
+      <circle cx="60" cy="60" r="54" fill="#18181c" stroke="#fbbf24" stroke-width="3"/>
+      <path d="M66 22 L38 66 L55 66 L48 98 L82 52 L62 52 Z" fill="#fbbf24"/>
+      <path d="M66 22 L38 66 L55 66" fill="none" stroke="#fde68a" stroke-width="2"/>
+    </svg>
+    <h1>WattLedger</h1>
+    <div class="ver-pill">версия 1.9.1 · owner krabov_beret · лицензия MIT</div>
+    <div class="slogan">Энергетический учёт ПК: кВт·ч, рубли, потери БП</div>
+    <div class="plat">Windows 10 / 11 x64 · фоновая служба + окно + прозрачный виджет на рабочем столе</div>
+    <div>
+      <span class="tag a">реальные датчики</span><span class="tag c">DC → AC с КПД БП</span>
+      <span class="tag g">история в SQLite</span><span class="tag p">виджет на обоях</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 2: НАЗНАЧЕНИЕ ================= -->
+<section class="slide" id="s2">
+  <h2>Назначение и обзор</h2>
+  <div class="sub">Что делает программа и чем отличается от «мониторов ватт»</div>
+  <div class="cols">
+    <div class="col">
+      <div class="card">
+        <h3>WattLedger — это учёт, а не только показание</h3>
+        <ul>
+          <li>Мониторинг энергопотребления ПК в реальном времени (обновление 1 с).</li>
+          <li>Перевод измеренной мощности DC → AC с учётом КПД блока питания и периферии.</li>
+          <li>Расчёт стоимости в рублях по вашему тарифу (₽/кВт·ч); расчётное ядро также поддерживает зоны суток Т1/Т2/Т3.</li>
+          <li>Накопление кВт·ч и рублей: сегодня, предыдущий день, месяц, год — в SQLite, переживает перезапуски.</li>
+          <li>Прозрачный виджет на рабочем столе и иконка в системном трее.</li>
+        </ul>
+      </div>
+      <div class="card c-cyan">
+        <h3>Чем отличается от Argus / HWiNFO / Диспетчера задач</h3>
+        <ul>
+          <li class="mut">Они показывают текущие ватты, обороты, температуры — «телеметрию здесь и сейчас».</li>
+          <li>WattLedger ведёт <b>энергетический и финансовый учёт</b>: накопление мощности во времени в кВт·ч, рубли за день/месяц/год, потери БП на нагрев в ₽/год.</li>
+          <li>Накопление живёт в службе, а не в окне: закрыть интерфейс — счётчики не сбрасываются.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="mock" style="flex:1">
+        <div class="tb"><span class="t">⚡ WattLedger v1.9.1</span><span class="m">подключено к службе</span><span class="w">ПК: 3 дн 04:12</span></div>
+        <div class="body">
+          <div class="side">
+            <div class="it"><b>CPU</b><span>43% · 3.60 GHz · 24 W</span></div>
+            <div class="it"><b>Память</b><span>59% · 4.2 W</span></div>
+            <div class="it"><b>Диски</b><span>NVMe · 0.8 MB/s</span></div>
+            <div class="it on"><b>Энергоучёт</b><span>186 Вт · 0.93 ₽/ч</span></div>
+          </div>
+          <div class="main">
+            <div class="kpi-row">
+              <div class="kpi"><div class="l">Сейчас из розетки</div><div class="v" style="color:var(--amber)">186.4 Вт</div><div class="s">0.93 ₽/час</div></div>
+              <div class="kpi"><div class="l">Потери БП (нагрев)</div><div class="v" style="color:var(--orange)">20.7 Вт</div><div class="s">КПД 90%</div></div>
+              <div class="kpi"><div class="l">Сегодня накоплено</div><div class="v" style="color:var(--green)">1.42 кВт·ч</div><div class="s">7.10 ₽</div></div>
+            </div>
+            <div class="chartbox"><div class="ch-t">Энергопотребление во времени (стек DC + потери БП + периферия, линия — AC)</div>
+              <svg width="100%" height="96" viewBox="0 0 300 96" preserveAspectRatio="none">
+                <rect x="0" y="58" width="300" height="10" fill="#38bdf8" opacity=".75"/>
+                <rect x="0" y="48" width="300" height="10" fill="#f43f5e" opacity=".7"/>
+                <rect x="0" y="40" width="300" height="8" fill="#fb923c" opacity=".7"/>
+                <rect x="0" y="32" width="300" height="8" fill="#fbbf24" opacity=".55"/>
+                <polyline points="0,26 30,24 60,20 90,22 120,16 150,18 180,12 210,15 240,10 270,13 300,9" fill="none" stroke="#4ade80" stroke-width="2.5"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="foot-note">Слайд-макет интерфейса — цифры иллюстративные; реальные значения приходят из службы по WebSocket.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 3: КЛЮЧЕВЫЕ ВОЗМОЖНОСТИ ================= -->
+<section class="slide" id="s3">
+  <h2>Ключевые возможности</h2>
+  <div class="sub">Всё, что реально реализовано в v1.9.1</div>
+  <div class="cols">
+    <div class="col">
+      <div class="card">
+        <h3>Автоопределение оборудования на любом ПК</h3>
+        <ul>
+          <li>Инвентарь из SMBIOS/DMI, CPUID, PCI, SetupAPI и WMI: CPU Intel/AMD, GPU AMD/NVIDIA/Intel (включая ноутбуки iGPU + dGPU), плата/BIOS, память DDR4/DDR5, диски NVMe/SATA/HDD, сеть, мониторы.</li>
+          <li>Число ядер CPU берётся из ОС (<code>available_parallelism</code>), а не из CPUID — корректно и на гибридных Intel.</li>
+        </ul>
+      </div>
+      <div class="card c-cyan">
+        <h3>Реальные датчики, честный fallback</h3>
+        <ul>
+          <li>PDH (загрузка/частота CPU, счётчики ядер, GPU Engine, диски, сеть), DXGI (память GPU), WMI.</li>
+          <li>AMD ADL2/ADLX, NVIDIA NVML, Intel IGCL — мощность и температура плат; LHM — удалённые сенсоры; драйвер PawnIO распознаётся при опросе.</li>
+          <li>Если датчик недоступен — честная модель с пометкой <code>source="estimate"</code>, без выдуманных цифр.</li>
+        </ul>
+      </div>
+      <div class="card c-orange">
+        <h3>Баланс DC → AC и потери БП</h3>
+        <ul>
+          <li>КПД БП на выбор: 80+ White / Bronze / Gold / Platinum / Titanium.</li>
+          <li>Отдельный расчёт потерь на нагрев БП: Вт, ₽/час, ₽/год при работе 24/7.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card c-green">
+        <h3>Энергоучёт и история</h3>
+        <ul>
+          <li>Интегрирование мощности в кВт·ч с периодом 1 с; тарифы: одноставочный и зоны суток Т1/Т2/Т3 (пик/полупик/ночь) — расчётное ядро и настройка через параметры службы.</li>
+          <li>SQLite: сегодня, предыдущий день, месяц, год; данные сохраняются между перезапусками.</li>
+          <li>Время работы ПК (uptime с момента загрузки ОС) в шапке и на виджете.</li>
+        </ul>
+      </div>
+      <div class="card c-pink">
+        <h3>Виджет и трей</h3>
+        <ul>
+          <li>Прозрачная карточка на рабочем столе: поверх окон (floating) или закреплена на обоях (pinned через WorkerW) с безопасным fallback.</li>
+          <li>Перетаскивание и сохранение позиции (%APPDATA%\WattLedger\widget_pos.json); виджет — single-instance: повторный запуск активирует существующее окно.</li>
+          <li>Трей: «Открыть WattLedger», «Виджет», «Выход»; «Выход» закрывает и главный процесс, и виджет.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 4: ГЛАВНОЕ ОКНО ================= -->
+<section class="slide" id="s4">
+  <h2>Интерфейс: главное окно</h2>
+  <div class="sub">Семь вкладок, левая панель компонентов со спарклайнами, верхняя и нижняя панели</div>
+  <div class="cols">
+    <div class="col" style="flex:1.25">
+      <div class="mock">
+        <div class="tb"><span class="t">⚡ WattLedger v1.9.1</span><span class="m">подключено: ws://127.0.0.1:8765</span><span class="w">⏱ ПК: 3 дн 04:12 &nbsp; ▣ Виджет — □ ✕</span></div>
+        <div class="body">
+          <div class="side">
+            <div class="it on"><b>CPU</b><span>43% · 3.60 GHz</span></div>
+            <div class="it"><b>Память</b><span>59% · 0..100% шкала</span></div>
+            <div class="it"><b>Диски</b><span>чтение/запись, °C</span></div>
+            <div class="it"><b>Ethernet</b><span>Mbit/s</span></div>
+            <div class="it"><b>GPU 0</b><span>мощность, °C</span></div>
+            <div class="it"><b>Оборудование</b><span>N источников ok</span></div>
+            <div class="it"><b>Энергоучёт (AC)</b><span>Вт · ₽/ч</span></div>
+          </div>
+          <div class="main">
+            <div class="kpi-row">
+              <div class="kpi"><div class="l">Загрузка</div><div class="v" style="color:var(--cyan)">43%</div><div class="s">Processor Information(_Total)</div></div>
+              <div class="kpi"><div class="l">Частота</div><div class="v">3.60 GHz</div><div class="s">% Performance × BaseFreq</div></div>
+              <div class="kpi"><div class="l">Температура</div><div class="v">— °C</div><div class="s">если сенсор недоступен</div></div>
+            </div>
+            <div class="chartbox"><div class="ch-t">Ядра CPU — графики из реальных счётчиков cores_pct (PDH)</div>
+              <svg width="100%" height="88" viewBox="0 0 300 88" preserveAspectRatio="none">
+                <g stroke="#23232b"><line x1="0" y1="22" x2="300" y2="22"/><line x1="0" y1="44" x2="300" y2="44"/><line x1="0" y1="66" x2="300" y2="66"/></g>
+                <polyline points="0,60 25,44 50,52 75,30 100,40 125,26 150,36 175,22 200,34 225,28 250,42 275,32 300,38" fill="none" stroke="#38bdf8" stroke-width="2"/>
+                <polyline points="0,70 25,66 50,58 75,62 100,50 125,58 150,46 175,54 200,44 225,52 250,48 275,56 300,50" fill="none" stroke="#4ade80" stroke-width="2"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="foot-note">Статус-бар: версия, uptime ПК, состояние WS, «Обновление 1 с», признак администратора.</div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3>Вкладки (панель инструментов)</h3>
+        <ul>
+          <li><b>CPU</b> — обзор + сетка графиков ядер с реальной загрузкой каждого ядра.</li>
+          <li><b>GPU 0 … GPU N</b> — по вкладке на каждый адаптер; переключение GPU 0/GPU 1.</li>
+          <li><b>Энергоучёт</b> — главный экран кВт·ч/₽ и график времени.</li>
+          <li><b>История</b> — день/месяц/год, таблицы и карточки периодов.</li>
+          <li><b>Компоненты</b> — разбивка мощности по компонентам: DC, AC с КПД, ₽/ч.</li>
+          <li><b>Оборудование</b> — инвентарь и статус источников данных (включая LHM).</li>
+          <li><b>Параметры</b> — тариф, БП, периферия, адрес WS.</li>
+        </ul>
+      </div>
+      <div class="card c-cyan">
+        <h3>Левая панель со спарклайнами</h3>
+        <ul>
+          <li>CPU, Память (честная шкала 0..100%), Диски, Ethernet, каждый GPU, Оборудование, Энергоучёт (AC).</li>
+          <li>Клик по пункту выбирает компонент/адаптер и открывает соответствующий раздел.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 5: ЭНЕРГОУЧЁТ ================= -->
+<section class="slide" id="s5">
+  <h2>Энергоучёт и БП — главный экран</h2>
+  <div class="sub">Карточки «Сейчас», «Потери», «Сегодня» · стек-график · блок БП · таблица разбивки</div>
+  <div class="cols">
+    <div class="col" style="flex:1.2">
+      <div class="kpi-row" style="margin-bottom:12px">
+        <div class="kpi"><div class="l">Сейчас из розетки</div><div class="v" style="color:var(--amber)">186.4 Вт</div><div class="s">0.93 ₽/час · DC 165.7 Вт + периферия 45 Вт AC</div></div>
+        <div class="kpi"><div class="l">Потери БП (нагрев)</div><div class="v" style="color:var(--orange)">20.7 Вт</div><div class="s">≈ 0.10 ₽/ч · ≈ 900 ₽/год (24/7)</div></div>
+        <div class="kpi"><div class="l">Сегодня накоплено</div><div class="v" style="color:var(--green)">1.42 кВт·ч</div><div class="s">7.10 ₽ · пред. день/месяц ниже</div></div>
+      </div>
+      <div class="chartbox" style="margin-bottom:12px">
+        <div class="ch-t">Стек-график: CPU / GPU / Память+Диски / Потери БП / Периферия + линия AC · окна 60 с · 5 мин · 15 мин · 1 ч · переключатели серий · tooltip при наведении</div>
+        <svg width="100%" height="120" viewBox="0 0 320 120" preserveAspectRatio="none">
+          <rect x="0" y="78" width="320" height="14" fill="#38bdf8" opacity=".8"/>
+          <rect x="0" y="64" width="320" height="14" fill="#f43f5e" opacity=".75"/>
+          <rect x="0" y="52" width="320" height="12" fill="#818cf8" opacity=".7"/>
+          <rect x="0" y="42" width="320" height="10" fill="#fb923c" opacity=".75"/>
+          <rect x="0" y="32" width="320" height="10" fill="#fbbf24" opacity=".6"/>
+          <polyline points="0,26 40,22 80,24 120,16 160,20 200,12 240,16 280,10 320,13" fill="none" stroke="#4ade80" stroke-width="2.5"/>
+        </svg>
+      </div>
+      <div class="card c-orange" style="margin-bottom:0">
+        <h3>Блок питания (PSU)</h3>
+        <ul>
+          <li>Модель и номинальная мощность, КПД, нагрузка DC в % с полосой загрузки и подсказкой «оптимальная зона 30–70%».</li>
+          <li>Вход AC = DC ÷ КПД; потери на нагрев в Вт и ₽/ч/₽/год; мониторы + периферия отдельной строкой.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" style="height:100%">
+        <h3>Таблица разбивки по оборудованию</h3>
+        <table>
+          <tr><th>Компонент</th><th>Источник</th><th class="num">DC, Вт</th><th class="num">AC с КПД, Вт</th><th class="num">₽/ч</th><th class="num">Доля</th></tr>
+          <tr><td>CPU</td><td>pdh / estimate</td><td class="num">24.0</td><td class="num">26.7</td><td class="num">0.13</td><td class="num">13%</td></tr>
+          <tr><td>GPU 0</td><td>adl / nvml</td><td class="num">98.5</td><td class="num">109.4</td><td class="num">0.55</td><td class="num">53%</td></tr>
+          <tr><td>Память + диски</td><td>модель</td><td class="num">12.4</td><td class="num">13.8</td><td class="num">0.07</td><td class="num">7%</td></tr>
+          <tr><td>Плата / VRM / вентиляторы</td><td>параметры</td><td class="num">35.0</td><td class="num">38.9</td><td class="num">0.19</td><td class="num">19%</td></tr>
+          <tr><td>Мониторы и периферия</td><td>AC, вне БП</td><td class="num">—</td><td class="num">70.0</td><td class="num">0.35</td><td class="num">—</td></tr>
+        </table>
+        <div class="foot-note">Колонки «Источник» показывают, откуда взята цифра: реальный сенсор или модель. Цифры на слайде — иллюстративные.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 6: CPU И GPU ================= -->
+<section class="slide" id="s6">
+  <h2>Мониторинг CPU и GPU</h2>
+  <div class="sub">Реальные счётчики там, где они есть; честное «—» там, где их нет</div>
+  <div class="cols">
+    <div class="col">
+      <div class="card c-cyan">
+        <h3>CPU</h3>
+        <ul>
+          <li>Загрузка — PDH <code>Processor Information(_Total)\% Processor Time</code>, кламп 0..100%.</li>
+          <li>Частота — <code>% Processor Performance</code> × базовая частота (PDH / BaseFreq).</li>
+          <li>Температура — сенсор AMD (ADL2 на APU); если сенсора нет — «— °C».</li>
+          <li>Мощность пакета — ADL2 PMLog на APU; иначе честная оценка PDH с пометкой <code>estimate</code>.</li>
+          <li>Сетка графиков ядер — <code>cpu.cores_pct</code>: реальные счётчики PDH по каждому логическому ядру, число ядер = сколько видит ОС.</li>
+        </ul>
+      </div>
+      <div class="card c-pink">
+        <h3>GPU — по каждому адаптеру</h3>
+        <ul>
+          <li>Загрузка механизмов 3D / Copy / Compute — PDH <code>GPU Engine(*)\Utilization Percentage</code> по LUID адаптера.</li>
+          <li>Температура и мощность платы — NVML (NVIDIA), ADL2/ADLX (AMD); Intel — PDH/DXGI, IGCL-проба.</li>
+          <li>Память — DXGI <code>QueryVideoMemoryInfo</code>: «используется X / Y GB» отдельно для выделенной и общей памяти.</li>
+          <li>Ноутбуки Optimus (Intel iGPU + NVIDIA dGPU): спящая dGPU помечается явно, цифры не выдумываются.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="mock">
+        <div class="tb"><span class="t">GPU 0 · NVIDIA GeForce</span><span class="m">источник: nvml</span><span class="w">GPU 0 / GPU 1</span></div>
+        <div class="body" style="min-height:250px">
+          <div class="main">
+            <div class="kpi-row">
+              <div class="kpi"><div class="l">Загрузка</div><div class="v" style="color:var(--pink)">37%</div><div class="s">3D 31% · Copy 0% · Compute 6%</div></div>
+              <div class="kpi"><div class="l">Температура</div><div class="v">61 °C</div><div class="s">NVML</div></div>
+              <div class="kpi"><div class="l">Мощность платы</div><div class="v" style="color:var(--amber)">98 W</div><div class="s">≈ 109 Вт AC</div></div>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi"><div class="l">Память (выдел.)</div><div class="v">3.2 / 16 GB</div><div class="s">DXGI / NVML</div></div>
+              <div class="kpi"><div class="l">Память (общая)</div><div class="v">0.4 / 8 GB</div><div class="s">shared</div></div>
+              <div class="kpi"><div class="l">Оптимус</div><div class="v" style="color:var(--green)">активна</div><div class="s">dGPU не спит</div></div>
+            </div>
+            <div class="chartbox"><div class="ch-t">Мощность платы GPU — авто-масштаб по пикам</div>
+              <svg width="100%" height="64" viewBox="0 0 300 64" preserveAspectRatio="none">
+                <polyline points="0,50 30,44 60,46 90,30 120,36 150,22 180,28 210,18 240,26 270,20 300,24" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="foot-note">Каждый адаптер из Snapshot.gpu получает свой источник (nvml / adl / pdh / estimate) — он виден в заголовке и в таблицах.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 7: ВИДЖЕТ И ТРЕЙ ================= -->
+<section class="slide" id="s7">
+  <h2>Виджет рабочего стола и трей</h2>
+  <div class="sub">Прозрачная карточка без белых краёв: поверх окон или на обоях</div>
+  <div class="cols">
+    <div class="col">
+      <div class="widget-mock">
+        <div class="h"><span>⚡ WattLedger — из розетки</span><span class="b">📌 ✕</span></div>
+        <div style="color:var(--muted)">⏱ 3 дн 04:12 &nbsp;&nbsp; 14:32:08</div>
+        <div class="big"><div><span class="w">186</span> <small>Вт (AC)</small></div><div class="c">7.10 ₽<div style="font-size:10px;color:var(--muted)">потрачено</div></div></div>
+        <div style="color:var(--muted)">0.93 ₽/час · тариф 5.00 ₽/кВт·ч</div>
+        <div class="bd">
+          <div><div class="l">DC</div><b style="color:var(--cyan)">165.7</b></div>
+          <div><div class="l">AC</div><b style="color:var(--amber)">141.4</b></div>
+          <div><div class="l">Потери БП</div><b style="color:var(--orange)">20.7</b></div>
+          <div><div class="l">Периферия</div><b style="color:var(--green)">45</b></div>
+        </div>
+        <svg width="100%" height="34" viewBox="0 0 272 34" preserveAspectRatio="none" style="margin-top:8px">
+          <polyline points="0,26 34,20 68,24 102,14 136,18 170,10 204,16 238,8 272,12" fill="none" stroke="#38bdf8" stroke-width="2"/>
+        </svg>
+        <div class="row"><span>Сегодня</span><b>1.42 кВт·ч · 7.10 ₽</b></div>
+        <div class="row"><span>Пред. день</span><b>12.9 кВт·ч · 64.5 ₽</b></div>
+        <div class="row"><span>Месяц</span><b>310 кВт·ч · 1 550 ₽</b></div>
+        <div class="row"><span>Год</span><b>2 140 кВт·ч · 10 700 ₽</b></div>
+      </div>
+      <div class="foot-note">Макет виджета; цифры иллюстративные. Виджет получает тот же Snapshot, что и главное окно.</div>
+    </div>
+    <div class="col">
+      <div class="card c-green">
+        <h3>Скрепка 📌 — закрепление на обоях</h3>
+        <ul>
+          <li>Pinned: окно становится дочерним у WorkerW (WS_CHILD) и живёт на рабочем столе/обоях, не перетаскивается.</li>
+          <li>Безопасный fallback, если WorkerW не найден (например Win11 24H2): окно остаётся видимым поверх обоев; HWND_BOTTOM не используется никогда — виджет не «пропадает».</li>
+          <li>Откреплена: окно поверх всех окон (topmost) и перетаскивается; зелёная рамка отмечает режим скрепки.</li>
+        </ul>
+      </div>
+      <div class="card c-cyan">
+        <h3>Поведение и хранение</h3>
+        <ul>
+          <li>Позиция и признак скрепки сохраняются: <code>%APPDATA%\WattLedger\widget_pos.json</code>.</li>
+          <li>Закрытие виджета (✕) не завершает главный процесс; показать снова — кнопка «Виджет» или пункт трея.</li>
+          <li>Single-instance виджета: мьютекс + активация существующего окна при повторном запуске.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Иконка в трее</h3>
+        <ul>
+          <li>«Открыть WattLedger» — активировать главное окно.</li>
+          <li>«Виджет» — показать виджет (не скрывать его повторно).</li>
+          <li>«Выход» — закрыть всё: главный процесс шлёт виджету команду выхода и завершает его дочерний процесс.</li>
+          <li>«✕» в главном окне сворачивает в трей, не завершая работу.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 8: СЦЕНАРИЙ РАБОТЫ ================= -->
+<section class="slide" id="s8">
+  <h2>Как программа работает</h2>
+  <div class="sub">Пользовательский сценарий: от установки до истории</div>
+  <div class="cols">
+    <div class="col" style="flex:1.2">
+      <div class="steps">
+        <div class="st">Установка <code>WattLedger-Setup-v1.9.1-x64.exe</code>: файлы в <code>%ProgramFiles%\WattLedger</code>, регистрация службы <code>WattLedgerService</code> (автозапуск).</div>
+        <div class="st">Запуск ярлыка. Приложение проверяет порт <code>127.0.0.1:8765</code>; если служба не запущена — поднимает её.</div>
+        <div class="st">Служба снимает телеметрию раз в 1 с: PDH/DXGI/ADL/NVML/IGCL + инвентарь железа, пересчёт DC/AC, кВт·ч, рубли.</div>
+        <div class="st">Главное окно и виджет подключаются к <code>ws://127.0.0.1:8765</code> и получают один и тот же Snapshot — цифры на экране и на обоях совпадают.</div>
+        <div class="st">Служба пишет историю в SQLite и настройки; закрытие окна счётчики не сбрасывает — накопление идёт в службе.</div>
+        <div class="st">Вкладка «История» показывает день/месяц/год: таблицы и карточки периодов.</div>
+      </div>
+      <div class="foot-note">Демо-режим: если WS недоступен, интерфейс показывает заглушку и «переподключение» — без падения и без выдуманных «живых» цифр как реальных.</div>
+    </div>
+    <div class="col">
+      <div class="card" style="height:100%">
+        <h3>Поток данных</h3>
+        <svg width="100%" height="330" viewBox="0 0 300 330">
+          <g font-family="Segoe UI,Arial" font-size="12">
+            <rect x="60" y="8" width="180" height="40" rx="8" fill="#18181c" stroke="#38bdf8"/>
+            <text x="150" y="25" fill="#38bdf8" text-anchor="middle">Датчики</text>
+            <text x="150" y="40" fill="#9a9aa8" text-anchor="middle" font-size="10">PDH · DXGI · ADL2 · NVML · IGCL · SMBIOS</text>
+            <line x1="150" y1="48" x2="150" y2="70" stroke="#fbbf24" stroke-width="2"/>
+            <rect x="60" y="70" width="180" height="40" rx="8" fill="#18181c" stroke="#fbbf24"/>
+            <text x="150" y="87" fill="#fbbf24" text-anchor="middle">wattledger-service</text>
+            <text x="150" y="102" fill="#9a9aa8" text-anchor="middle" font-size="10">DC/AC · кВт·ч · ₽ · LocalSystem</text>
+            <line x1="110" y1="110" x2="110" y2="132" stroke="#4ade80" stroke-width="2"/>
+            <line x1="190" y1="110" x2="190" y2="132" stroke="#f43f5e" stroke-width="2"/>
+            <rect x="20" y="132" width="120" height="40" rx="8" fill="#18181c" stroke="#4ade80"/>
+            <text x="80" y="149" fill="#4ade80" text-anchor="middle">SQLite</text>
+            <text x="80" y="164" fill="#9a9aa8" text-anchor="middle" font-size="10">%ProgramData%\WattLedger</text>
+            <rect x="160" y="132" width="120" height="40" rx="8" fill="#18181c" stroke="#f43f5e"/>
+            <text x="220" y="149" fill="#f43f5e" text-anchor="middle">WebSocket</text>
+            <text x="220" y="164" fill="#9a9aa8" text-anchor="middle" font-size="10">127.0.0.1:8765</text>
+            <line x1="220" y1="172" x2="220" y2="196" stroke="#f43f5e" stroke-width="2"/>
+            <rect x="60" y="196" width="180" height="36" rx="8" fill="#18181c" stroke="#818cf8"/>
+            <text x="150" y="212" fill="#818cf8" text-anchor="middle">wattledger-app (tao/wry)</text>
+            <text x="150" y="226" fill="#9a9aa8" text-anchor="middle" font-size="10">окно + виджет + трей</text>
+            <line x1="110" y1="232" x2="110" y2="254" stroke="#818cf8" stroke-width="2"/>
+            <line x1="190" y1="232" x2="190" y2="254" stroke="#818cf8" stroke-width="2"/>
+            <rect x="30" y="254" width="110" height="36" rx="8" fill="#18181c" stroke="#38bdf8"/>
+            <text x="85" y="270" fill="#38bdf8" text-anchor="middle">Главное окно</text>
+            <text x="85" y="284" fill="#9a9aa8" text-anchor="middle" font-size="10">index.html</text>
+            <rect x="160" y="254" width="110" height="36" rx="8" fill="#18181c" stroke="#4ade80"/>
+            <text x="215" y="270" fill="#4ade80" text-anchor="middle">Виджет</text>
+            <text x="215" y="284" fill="#9a9aa8" text-anchor="middle" font-size="10">?mode=widget</text>
+            <text x="150" y="316" fill="#9a9aa8" text-anchor="middle" font-size="10">один Snapshot → одинаковые цифры везде</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 9: АРХИТЕКТУРА ================= -->
+<section class="slide" id="s9">
+  <h2>Архитектура и технологии</h2>
+  <div class="sub">Rust workspace: три крейта, HTML-интерфейс, установщик Inno Setup</div>
+  <div class="cols">
+    <div class="col">
+      <div class="card c-cyan">
+        <h3>Крейты и компоненты</h3>
+        <ul>
+          <li><code>wattledger-core</code> — модели Snapshot/Telemetry, расчёты DC/AC, тарифы (одноставочный и зоны Т1/Т2/Т3), SQLite (<code>db.rs</code>), пути, настройки.</li>
+          <li><code>wattledger-service</code> — сбор телеметрии: SMBIOS/CPUID/PCI/SetupAPI/WMI, PDH, DXGI, ADL2, NVML, IGCL-проба, LHM-удалённые сенсоры, WS-сервер 127.0.0.1:8765, запись в SQLite, лог.</li>
+          <li><code>wattledger-app</code> — GUI на Rust (tao/wry + WebView2): главное окно, процесс виджета, трей, WorkerW-скрепка, автозапуск службы при необходимости.</li>
+          <li><code>ui\index.html</code> — весь интерфейс и виджет (HTML/CSS/JS, без внешних зависимостей).</li>
+          <li><code>installer\</code> — Inno Setup: файлы, служба, ярлыки, окно Changelog.</li>
+        </ul>
+      </div>
+      <div class="card c-orange">
+        <h3>Хранение и диагностика</h3>
+        <ul>
+          <li>База: <code>%ProgramData%\WattLedger\wattledger.db</code>; логи службы: <code>…\WattLedger\logs\wattledger-service.log</code>, panic-лог.</li>
+          <li>Позиция/скрепка виджета: <code>%APPDATA%\WattLedger\widget_pos.json</code>; данные WebView2: <code>%LOCALAPPDATA%\WattLedger</code>.</li>
+          <li>Диагностические логи приложения: <code>%TEMP%\wattledger_*.log</code>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card c-green">
+        <h3>Права и безопасность</h3>
+        <ul>
+          <li>Служба <code>WattLedgerService</code> создаётся <code>sc create … start= auto</code> — работает от LocalSystem, имеет доступ к низкоуровневым датчикам; автозапуск при старте ОС.</li>
+          <li>UI работает от обычного пользователя; websocket слушает только <code>127.0.0.1</code> — внешних соединений нет.</li>
+          <li>Недоступные датчики не роняют службу: каждый источник помечен статусом и причиной (вкладка «Оборудование»).</li>
+          <li>Автозапуск с Windows: установщик добавляет Run-ключ HKCU <code>WattLedger --boot</code>; с этим флагом приложение стартует свёрнутым в трей, а виджет восстанавливается закреплённым в своей позиции.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Технологии</h3>
+        <ul>
+          <li>Rust (workspace, Serde), tao/wry + WebView2, Win32 API (WorkerW, WS_CHILD, mutex), PDH/DXGI/NVML/ADL2 через P/Invoke-слой.</li>
+          <li>SQLite для истории и настроек; Inno Setup 6 для дистрибуции.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 10: УСТАНОВКА ================= -->
+<section class="slide" id="s10">
+  <h2>Установка</h2>
+  <div class="sub">Один установщик на всё: приложение, служба, ярлыки, Changelog</div>
+  <div class="cols">
+    <div class="col">
+      <div class="card">
+        <h3>Файл и требования</h3>
+        <ul>
+          <li><code>installer_dist\WattLedger-Setup-v1.9.1-x64.exe</code> (в репозитории сборка кладёт его в <code>installer\installer_dist\</code>).</li>
+          <li>Windows 10/11 x64, права администратора (UAC), свободное место в <code>%ProgramFiles%</code>.</li>
+          <li>WebView2 Runtime: обычно уже есть в Windows 10/11; установщик кладёт <code>WebView2Loader.dll</code> рядом с приложением.</li>
+        </ul>
+      </div>
+      <div class="card c-cyan">
+        <h3>Пошагово</h3>
+        <ul>
+          <li class="amber">1) Запустить установщик, подтвердить UAC.</li>
+          <li class="amber">2) Ознакомиться со списком изменений — окно Changelog открывается во время установки.</li>
+          <li class="amber">3) Установка в <code>%ProgramFiles%\WattLedger</code>; служба <code>WattLedgerService</code> регистрируется с автозапуском и стартует.</li>
+          <li class="amber">4) Ярлыки в меню «Пуск»: «WattLedger», «История обновлений»; опционально — ярлык на рабочем столе.</li>
+          <li class="amber">5) Галочка «Запустить WattLedger» — первый запуск сразу после мастера.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card c-green">
+        <h3>Проверка после установки</h3>
+        <ul>
+          <li>Служба «WattLedger Energy Monitor» в <code>services.msc</code> — «Выполняется».</li>
+          <li>Порт <code>127.0.0.1:8765</code> слушается; в трее появилась иконка ⚡.</li>
+          <li>Окно WattLedger открывается, статус — «подключено», а не «демо-режим».</li>
+        </ul>
+      </div>
+      <div class="card c-orange">
+        <h3>Обновление и удаление</h3>
+        <ul>
+          <li>Обновление поверх прежней версии: установщик сам останавливает службу и процессы, копирует файлы, правит binPath службы через <code>sc config</code>.</li>
+          <li>Удаление — через «Программы и компоненты»: служба останавливается и удаляется (<code>sc stop/delete</code>).</li>
+        </ul>
+      </div>
+      <div class="card c-pink">
+        <h3>Если что-то не так</h3>
+        <ul>
+          <li>Служба не стартует — смотреть <code>%ProgramData%\WattLedger\logs\</code> и <code>%TEMP%\wattledger_*.log</code>, права администратора.</li>
+          <li>Нет части сенсоров — программа не падает: работает в режиме <code>estimate</code> с честными пометками.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 11: ИНСТРУКЦИЯ ПОЛЬЗОВАТЕЛЯ ================= -->
+<section class="slide" id="s11">
+  <h2>Инструкция пользователя</h2>
+  <div class="sub">Как работать с программой каждый день</div>
+  <div class="cols">
+    <div class="col">
+      <div class="card">
+        <h3>Запуск и окно</h3>
+        <ul>
+          <li>Ярлык «WattLedger» в меню «Пуск»; «✕» в окне сворачивает в трей, работа продолжается.</li>
+          <li>Кнопка «🖥 Виджет» в шапке и в трее — показать виджет; «▣»/«✕» на карточке виджета — закрепить/закрыть.</li>
+          <li>Вкладки и пункты левой панели переключают разделы; клик по GPU 0/GPU 1 выбирает адаптер.</li>
+          <li>Кнопка «Срез +1 с» — принудительный обновлённый снимок телеметрии.</li>
+        </ul>
+      </div>
+      <div class="card c-cyan">
+        <h3>Параметры (вкладка «Параметры»)</h3>
+        <ul>
+          <li>Тариф ₽/кВт·ч; модель БП; мощность БП; КПД 80+ White…Titanium.</li>
+          <li>Плата/VRM/вентиляторы (DC, Вт); периферия (Вт); число мониторов и Вт на монитор.</li>
+          <li>Адрес WebSocket службы; кнопки «Сохранить» (уходят в настройку службы) и «Переподключить WS».</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card c-green">
+        <h3>История и энергоучёт</h3>
+        <ul>
+          <li>«История»: карточки сегодня/пред. день/текущий месяц/пред. месяц/текущий год/пред. год + таблицы «По дням / По месяцам / По годам».</li>
+          <li>«Энергоучёт»: карточки «Сейчас из розетки», «Потери БП», «Сегодня накоплено»; стек-график с переключателями серий и окнами 60 с…1 ч; блок БП с полосой загрузки; таблица разбивки.</li>
+        </ul>
+      </div>
+      <div class="card c-pink">
+        <h3>Виджет</h3>
+        <ul>
+          <li>Перетащить — удерживать за заголовок карточки (в floating-режиме).</li>
+          <li>📌 — закрепить на обоях (WorkerW); повторный клик — открепить и вернуть поверх окон.</li>
+          <li>✕ — закрыть виджет; показать снова — кнопка «Виджет» или пункт трея. Позиция запоминается.</li>
+        </ul>
+      </div>
+      <div class="foot-note">Экспорт отчётов и печать в текущей версии не реализованы — в презентации они не заявлены.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 12: ТОЧНОСТЬ ================= -->
+<section class="slide" id="s12">
+  <h2>Точность данных и ограничения</h2>
+  <div class="sub">Принцип: аппаратное — аппаратно, модель — с честной пометкой</div>
+  <div class="cols">
+    <div class="col">
+      <div class="card c-green">
+        <h3>Читается аппаратно</h3>
+        <ul>
+          <li>GPU: мощность/температура — NVML (NVIDIA), ADL2/ADLX (AMD); память и LUID — DXGI; загрузка движков — PDH GPU Engine.</li>
+          <li>CPU: загрузка и частота по ядрам — PDH; температура/мощность пакета — ADL2 PMLog на APU.</li>
+          <li>Диски: занятость, чтение/запись, температура — PDH PhysicalDisk; сеть — PDH Network Interface.</li>
+          <li>Инвентарь: SMBIOS/DMI, CPUID, PCI, SetupAPI, WMI; удалённые сенсоры — LHM.</li>
+        </ul>
+      </div>
+      <div class="card c-orange">
+        <h3>Является моделью</h3>
+        <ul>
+          <li>Мощность CPU при отсутствии сенсора — оценка PDH-модели (<code>estimate</code>).</li>
+          <li>Плата/VRM/вентиляторы — параметр пользователя (по умолчанию 35 Вт); RAM и NIC — типовые оценки по классу устройства.</li>
+          <li>Мониторы и периферия — заданные пользователем Вт (AC, вне датчиков ПК).</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card c-cyan">
+        <h3>Честная маркировка источника</h3>
+        <ul>
+          <li>Каждому значению соответствует <code>source</code>: <code>adl</code>, <code>nvml</code>, <code>igcl</code>, <code>pdh</code>, <code>dxgi</code>, <code>adl2</code>, <code>estimate</code>, <code>remote:lhm</code>…</li>
+          <li>Вкладки «Компоненты» и «Оборудование» показывают источник и причину, если сенсор не отвечает.</li>
+        </ul>
+      </div>
+      <div class="card c-pink">
+        <h3>Ограничения платформы</h3>
+        <ul>
+          <li>Часть датчиков требует прав администратора / драйверного слоя (PawnIO распознаётся, но не обязателен).</li>
+          <li>Ноутбуки Optimus: спящая dGPU показывается как «спит», а не как 0 Вт нагрузки.</li>
+          <li>HVCI/антивирус могут ограничивать низкоуровневый доступ — включается fallback на PDH/estimate без падения службы.</li>
+          <li>Счётчика «Processor Energy» на многих машинах нет — поэтому CPU-мощность либо ADL2/RAPL-семейство, либо честная оценка.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 13: РЕЛИЗ ================= -->
+<section class="slide" id="s13">
+  <h2>Релиз, версионирование и Changelog</h2>
+  <div class="sub">Как устроены выпуски и что нового в 1.9.1</div>
+  <div class="cols">
+    <div class="col">
+      <div class="card">
+        <h3>Процесс релиза</h3>
+        <ul>
+          <li>Единый источник версии — <code>version.txt</code>; сверяется с <code>Cargo.toml</code> сборщиком релиза.</li>
+          <li>Имя установщика: <code>WattLedger-Setup-v&lt;версия&gt;-x64.exe</code>; FileVersion/Company прошивают VersionInfo в exe.</li>
+          <li>Окно Changelog внутри мастера + пункт «История обновлений» в «Пуске» + <code>docs\CHANGELOG.md</code>.</li>
+          <li><code>SHA256SUMS.txt</code> рядом с установщиком; релизные файлы складываются в <code>dist\release\v&lt;версия&gt;\</code>.</li>
+        </ul>
+      </div>
+      <div class="card c-cyan">
+        <h3>Ключевые изменения 1.9.1</h3>
+        <ul>
+          <li class="green"><b>Число ядер CPU — из ОС.</b> На гибридных Intel (Core 5 210H и т.п.) CPUID завышал ядра до 64; теперь <code>cpu_logical</code> = потоков ОС, счётчики ядер в PDH не плодятся за пределами реальных инстансов.</li>
+          <li class="green"><b>Спарклайн «Память» в честной шкале 0..100%</b> — занятость больше не выглядит как «полный» график.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card c-green">
+        <h3>Недавно в проекте (выжимка из CHANGELOG)</h3>
+        <ul>
+          <li><b>1.9.0</b> — выход из трея закрывает и виджет; все GPU в сайдбаре с живыми спарклайнами; имена адаптеров из инвентаря службы.</li>
+          <li><b>1.8.0</b> — загрузка по каждому ядру из реальных счётчиков; GPU 0/GPU 1 с источниками по вендору; движки 3D/Copy/Compute; память GPU «используется/всего».</li>
+          <li>Ранние выпуски — DC/AC-баланс, тарифы, история, виджет с WorkerW-скрепкой, трей, служба LocalSystem.</li>
+        </ul>
+      </div>
+      <div class="foot-note">Полная история — docs\CHANGELOG.md и пункт «История обновлений» в меню «Пуск».</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= СЛАЙД 14: ИТОГИ ================= -->
+<section class="slide" id="s14">
+  <h2>Итоги</h2>
+  <div class="sub">Почему WattLedger и где взять артефакты</div>
+  <div class="cols">
+    <div class="col">
+      <div class="card c-green">
+        <h3>Преимущества</h3>
+        <ul>
+          <li class="green">Реальные датчики там, где они есть, и честная модель там, где их нет — с маркировкой источника.</li>
+          <li class="green">Полный баланс DC → AC: КПД БП, потери на нагрев, периферия — всё в ваттах и рублях.</li>
+          <li class="green">Финансовый учёт: кВт·ч и ₽ за день/месяц/год в SQLite, счёт не теряется при закрытии окна.</li>
+          <li class="green">Автоопределение железа на любом ПК — от ноутбука с Optimus до гибридных Intel.</li>
+          <li class="green">Аккуратный виджет на обоях и трей; служба работает автономно от LocalSystem.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card c-cyan">
+        <h3>Артефакты проекта</h3>
+        <ul>
+          <li>Установщик: <code>installer_dist\WattLedger-Setup-v1.9.1-x64.exe</code> (+ <code>SHA256SUMS.txt</code>).</li>
+          <li>История версий: <code>docs\CHANGELOG.md</code>, <code>installer\changelog.txt</code> (окно при установке).</li>
+          <li>Презентация: <code>docs\presentation.html</code> (этот файл) и <code>docs\PRESENTATION.md</code> для печати.</li>
+          <li>Релиз-пакет: <code>dist\release\v1.9.1\</code> — Setup, CHANGELOG, RELEASE_NOTES, суммы.</li>
+        </ul>
+      </div>
+      <div class="title-wrap" style="flex:0">
+        <div class="ver-pill" style="font-size:17px">Спасибо! WattLedger v1.9.1 · krabov_beret</div>
+        <div class="plat">Управление: ← → · пробел · PgUp/PgDn · точки-индикаторы · F — полный экран</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<div id="hud">
+  <button id="btnPrev" title="Назад (←)">← Назад</button>
+  <div id="counter">1 / 14</div>
+  <div id="dots"></div>
+  <button id="btnFull" title="Полный экран (F / F11)">⛶ Полный экран</button>
+  <button id="btnNext" title="Вперёд (→)">Далее →</button>
+  <div id="hint">← → пробел PgUp/PgDn · F — экран</div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var cur = 0, n = slides.length;
+  var dots = document.getElementById('dots');
+  var counter = document.getElementById('counter');
+  var progress = document.getElementById('progress');
+
+  slides.forEach(function(_, i){
+    var d = document.createElement('span');
+    d.className = 'dot' + (i===0?' on':'');
+    d.title = 'Слайд ' + (i+1);
+    d.addEventListener('click', function(){ go(i); });
+    dots.appendChild(d);
+  });
+  var dotEls = Array.prototype.slice.call(dots.children);
+
+  function go(i){
+    if (i < 0) i = 0;
+    if (i > n-1) i = n-1;
+    if (i === cur && slides[cur].classList.contains('active')) { /* первый вызов */ }
+    slides[cur].classList.remove('active');
+    cur = i;
+    slides[cur].classList.add('active');
+    dotEls.forEach(function(d, k){ d.classList.toggle('on', k===cur); });
+    counter.textContent = (cur+1) + ' / ' + n;
+    progress.style.width = (((cur+1)/n)*100) + '%';
+    if (history.replaceState) history.replaceState(null, '', '#' + (cur+1));
+  }
+
+  function next(){ go(cur+1); }
+  function prev(){ go(cur-1); }
+
+  document.getElementById('btnNext').addEventListener('click', next);
+  document.getElementById('btnPrev').addEventListener('click', prev);
+
+  function toggleFull(){
+    if (!document.fullscreenElement) {
+      (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : Promise.resolve());
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen();
+    }
+  }
+  document.getElementById('btnFull').addEventListener('click', toggleFull);
+
+  document.addEventListener('keydown', function(e){
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': e.preventDefault(); next(); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': e.preventDefault(); prev(); break;
+      case 'Home': e.preventDefault(); go(0); break;
+      case 'End': e.preventDefault(); go(n-1); break;
+      case 'f': case 'F': case 'F11': e.preventDefault(); toggleFull(); break;
+    }
+  });
+
+  // Колесо мыши — листание (с троттлингом)
+  var wheelLock = 0;
+  document.addEventListener('wheel', function(e){
+    var now = Date.now();
+    if (now - wheelLock < 350) return;
+    if (Math.abs(e.deltaY) < 12) return;
+    wheelLock = now;
+    if (e.deltaY > 0) next(); else prev();
+  }, {passive:true});
+
+  // Старт с хеша
+  var h = parseInt((location.hash||'').replace('#',''), 10);
+  if (h >= 1 && h <= n) go(h-1); else go(0);
+})();
+</script>
+</body>
+</html>

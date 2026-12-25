@@ -1,0 +1,52 @@
+[package]
+name = "wattledger-service"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "WattLedger Service: сбор датчиков, расчёт AC, запись в БД, раздача телеметрии (WebSocket/Named Pipe)"
+
+[[bin]]
+name = "wattledger-service"
+path = "src/main.rs"
+
+[dependencies]
+wattledger-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-appender.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-service = "0.7"
+libloading = "0.8"
+wmi = "0.18"
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_System_Performance",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_NetManagement",
+    "Win32_Storage_FileSystem",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_System_IO",
+    "Win32_System_SystemInformation",
+    "Win32_System_Memory",
+    "Win32_System_Registry",
+    "Win32_Security",
+    "Win32_System_Services",
+    "Win32_Media",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_UI_HiDpi",
+] }

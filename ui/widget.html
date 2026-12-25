@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>WattLedger — Виджет</title>
+<style>
+  :root {
+    --bg: #131316; --panel: #18181c; --panel2: #1f1f24; --border: #2a2a30;
+    --text: #e4e4e7; --muted: #8b8b94; --dim: #6b6b74;
+    --cyan: #38bdf8; --pink: #f43f5e; --purple: #818cf8; --amber: #f59e0b;
+    --green: #4ade80; --red: #f87171; --orange: #fb923c;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: transparent; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    -webkit-user-select: none; user-select: none;
+    overflow: hidden;
+  }
+
+  .card {
+    width: 100%; height: 100%;
+    background: rgba(19, 19, 22, 0.72);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid #2e2e36;
+    border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Top bar */
+  .topbar {
+    -webkit-app-region: drag;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px;
+    background: rgba(22, 22, 26, 0.8);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 8px; }
+  .logo { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, #fbbf24, #f97316); display: inline-flex; align-items: center; justify-content: center; color: #0c0c0e; font-weight: 900; font-size: 11px; }
+  .topbar-title { font-weight: 600; color: var(--text); }
+  .topbar-title span { color: var(--muted); font-weight: 400; font-size: 11px; margin-left: 4px; }
+  .topbar-btns { display: flex; gap: 4px; -webkit-app-region: no-drag; }
+  .topbar-btns button {
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 4px; width: 22px; height: 20px; font-size: 11px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .topbar-btns button:hover { color: var(--text); border-color: var(--cyan); }
+
+  /* Hero section */
+  .hero {
+    padding: 14px 14px 10px;
+    text-align: center;
+    background: linear-gradient(180deg, rgba(245,158,11,0.06) 0%, transparent 100%);
+  }
+  .hero-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .hero-watts {
+    font-size: 36px; font-weight: 800; color: var(--amber);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .hero-watts small { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+  .hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+  .hero-left { text-align: left; }
+  .hero-right { text-align: right; }
+  .hero-rub {
+    font-size: 14px; font-weight: 700; color: var(--green); margin-top: 4px;
+  }
+  .hero-rub span { color: var(--muted); font-weight: 400; }
+  .hero-cost {
+    font-size: 26px; font-weight: 800; color: var(--green);
+    font-variant-numeric: tabular-nums; line-height: 1.1;
+    text-shadow: 0 0 8px rgba(74,222,128,0.85), 0 0 20px rgba(74,222,128,0.5);
+  }
+  .hero-cost small { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 2px; text-shadow: none; }
+
+  /* Breakdown */
+  .breakdown {
+    display: flex; justify-content: space-around; padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(24, 24, 28, 0.5);
+  }
+  .bd-item { text-align: center; }
+  .bd-label { font-size: 9px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.3px; }
+  .bd-val { font-size: 13px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .bd-val.cyan { color: var(--cyan); }
+  .bd-val.amber { color: var(--amber); }
+  .bd-val.orange { color: var(--orange); }
+  .bd-val.green { color: var(--green); }
+
+  /* Sparkline */
+  .spark-wrap {
+    padding: 8px 14px;
+    position: relative;
+  }
+  .spark-wrap canvas {
+    width: 100%; height: 48px; display: block;
+    background: #101013; border: 1px solid #26262e; border-radius: 6px;
+  }
+
+  /* Stats grid */
+  .stats {
+    flex: 1; padding: 8px 14px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    overflow-y: auto;
+  }
+  .stat-cell {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .stat-cell .s-label { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+  .stat-cell .s-val { font-size: 14px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .stat-cell .s-sub { font-size: 9.5px; color: var(--dim); margin-top: 1px; }
+
+  /* Status bar */
+  .statusbar {
+    padding: 6px 14px;
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10px; color: var(--dim);
+    background: rgba(22, 22, 26, 0.6);
+  }
+  .status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .status-dot.ok { background: var(--green); }
+  .status-dot.warn { background: var(--orange); }
+  .status-dot.err { background: var(--red); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="logo">⚡</span>
+      <span class="topbar-title">WattLedger <span>Виджет</span></span>
+    </div>
+    <div class="topbar-btns">
+      <button id="btnOpenMain" title="Открыть основное окно">⤢</button>
+      <button id="btnClose" title="Закрыть виджет">✕</button>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="hero-row">
+      <div class="hero-left">
+        <div class="hero-label">Сейчас из розетки</div>
+        <div class="hero-watts" id="wAc">— <small>Вт (AC)</small></div>
+      </div>
+      <div class="hero-right">
+        <div class="hero-label">Потрачено</div>
+        <div class="hero-cost" id="wCost">— <small>₽</small></div>
+      </div>
+    </div>
+    <div class="hero-rub" id="wRub">— <span>₽/час</span></div>
+  </div>
+
+  <div class="breakdown">
+    <div class="bd-item"><div class="bd-label">DC</div><div class="bd-val cyan" id="wDc">—</div></div>
+    <div class="bd-item"><div class="bd-label">AC</div><div class="bd-val amber" id="wAc2">—</div></div>
+    <div class="bd-item"><div class="bd-label">Потери БП</div><div class="bd-val orange" id="wLoss">—</div></div>
+    <div class="bd-item"><div class="bd-label">Периферия</div><div class="bd-val green" id="wExt">45 Вт</div></div>
+  </div>
+
+  <div class="spark-wrap">
+    <canvas id="wSpark" width="306" height="48"></canvas>
+  </div>
+
+  <div class="stats">
+    <div class="stat-cell">
+      <div class="s-label">Сегодня</div>
+      <div class="s-val" id="wToday">—</div>
+      <div class="s-sub" id="wTodayRub">—</div>
+    </div>
+    <div class="stat-cell">
+      <div class="s-label">Пред. день</div>
+      <div class="s-val" id="wPrevDay">—</div>
+      <div class="s-sub">кВт·ч</div>
+    </div>
+    <div class="stat-cell">
+      <div class="s-label">Месяц</div>
+      <div class="s-val" id="wMonth">—</div>
+      <div class="s-sub">кВт·ч</div>
+    </div>
+    <div class="stat-cell">
+      <div class="s-label">Год</div>
+      <div class="s-val" id="wYear">—</div>
+      <div class="s-sub">кВт·ч</div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span><span class="status-dot warn" id="wDot"></span><span id="wStatus">подключение…</span></span>
+    <span id="wTariff">тариф 5.00 ₽/кВт·ч</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  var ws = null, retry = 0;
+  var last = null;
+  var hist = { days: [], months: [], years: [] };
+  var spark = [];
+
+  function $(id) { return document.getElementById(id); }
+  function fmt(v, d) { return (v === null || v === undefined || isNaN(v)) ? '—' : v.toFixed(d); }
+
+  function currentRate() {
+    if (!last || last.price_rub_kwh === undefined) return 5.0;
+    return last.price_rub_kwh;
+  }
+
+  function computeAc(m) {
+    var dc = m.dc_w, eff = (m.psu_eff || 0.90), ext = m.ext_w || 0;
+    if (dc === undefined) return null;
+    return dc / eff + ext;
+  }
+
+  function render() {
+    var ac = last ? computeAc(last) : null;
+    var dc = last ? last.dc_w : null;
+    var loss = dc !== null && last && last.psu_eff ? dc / last.psu_eff - dc : null;
+    var ext = last ? (last.ext_w || 45) : 45;
+
+    $('wAc').innerHTML = (ac === null ? '—' : ac.toFixed(0)) + ' <small>Вт (AC)</small>';
+    var rate = currentRate();
+    var rub = ac !== null && rate ? ac * rate / 1000 : null;
+    $('wRub').innerHTML = (rub === null ? '—' : '≈ ' + fmt(rub, 2)) + ' <span>₽/час</span>';
+
+    $('wDc').textContent = dc !== null ? fmt(dc, 1) : '—';
+    $('wAc2').textContent = ac !== null ? fmt(ac, 1) : '—';
+    $('wLoss').textContent = loss !== null ? fmt(loss, 1) : '—';
+    $('wExt').textContent = ext.toFixed(0) + ' Вт';
+
+    var today = last && last.day_kwh !== undefined ? last.day_kwh : null;
+    $('wToday').textContent = today !== null ? fmt(today, 2) + ' кВт·ч' : '—';
+    var todayRub = today !== null && rate ? (today * rate).toFixed(2) : '—';
+    $('wTodayRub').textContent = todayRub !== '—' ? '≈ ' + todayRub + ' ₽' : '—';
+    var todayRubNum = today !== null && rate ? today * rate : null;
+    $('wCost').innerHTML = (todayRubNum === null ? '—' : todayRubNum.toFixed(2)) + ' <small>₽</small>';
+    $('wPrevDay').textContent = hist.days.length >= 2 ? fmt(hist.days[1], 2) + ' кВт·ч' : '—';
+    $('wMonth').textContent = hist.months.length ? fmt(hist.months[0], 1) + ' кВт·ч' : '—';
+    $('wYear').textContent = hist.years.length ? fmt(hist.years[0], 1) + ' кВт·ч' : '—';
+
+    drawSpark();
+  }
+
+  function drawSpark() {
+    var c = $('wSpark'), x = c.getContext('2d');
+    x.clearRect(0, 0, c.width, c.height);
+    if (spark.length < 2) return;
+    var mx = -Infinity, mn = Infinity;
+    for (var i = 0; i < spark.length; i++) {
+      if (spark[i] > mx) mx = spark[i];
+      if (spark[i] < mn) mn = spark[i];
+    }
+    if (mx - mn < 1) { mx += 1; mn -= 1; }
+    var pad = 4;
+    var w = c.width - pad * 2, h = c.height - pad * 2;
+
+    // Grid
+    x.strokeStyle = 'rgba(42,42,48,0.5)'; x.lineWidth = 0.5;
+    for (var g = 1; g < 4; g++) {
+      var gy = pad + (h / 4) * g;
+      x.beginPath(); x.moveTo(pad, gy); x.lineTo(c.width - pad, gy); x.stroke();
+    }
+
+    // Line
+    x.beginPath();
+    for (var i = 0; i < spark.length; i++) {
+      var px = pad + (i / (spark.length - 1)) * w;
+      var py = pad + h - ((spark[i] - mn) / (mx - mn)) * h;
+      if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    // Fill
+    x.lineTo(pad + w, pad + h); x.lineTo(pad, pad + h); x.closePath();
+    var grad = x.createLinearGradient(0, pad, 0, pad + h);
+    grad.addColorStop(0, 'rgba(74,222,128,0.35)'); grad.addColorStop(1, 'rgba(74,222,128,0)');
+    x.fillStyle = grad; x.fill();
+
+    // Неоновая линия: двойной штрих с теневым свечением
+    x.beginPath();
+    for (var i2 = 0; i2 < spark.length; i2++) {
+      var px2 = pad + (i2 / (spark.length - 1)) * w;
+      var py2 = pad + h - ((spark[i2] - mn) / (mx - mn)) * h;
+      if (i2 === 0) x.moveTo(px2, py2); else x.lineTo(px2, py2);
+    }
+    x.save(); x.shadowColor = '#4ade80'; x.shadowBlur = 12;
+    x.strokeStyle = '#4ade80'; x.lineWidth = 1.8; x.stroke(); x.stroke();
+    x.restore();
+
+    // Border
+    x.strokeStyle = 'rgba(148,163,184,0.2)'; x.lineWidth = 1;
+    x.strokeRect(pad, pad, w, h);
+  }
+
+  function connect() {
+    ws = new WebSocket('ws://127.0.0.1:8765');
+    ws.onopen = function () {
+      $('wStatus').textContent = 'онлайн';
+      $('wDot').className = 'status-dot ok';
+      retry = 0;
+      ws.send(JSON.stringify({ cmd: 'history_list', days: 31, months: 12, years: 3 }));
+    };
+    ws.onmessage = function (e) {
+      var m;
+      try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.cmd === 'history_list' || m.days) {
+        hist = { days: m.days || [], months: m.months || [], years: m.years || [] };
+      } else if (m.cpu || m.dc_w !== undefined) {
+        last = m;
+        var ac = computeAc(m);
+        if (ac !== null) {
+          spark.push(ac);
+          if (spark.length > 60) spark.shift();
+        }
+      }
+      render();
+    };
+    ws.onclose = function () {
+      $('wStatus').textContent = 'нет связи с сервисом';
+      $('wDot').className = 'status-dot err';
+      retry++;
+      setTimeout(connect, Math.min(5000, 1000 * retry));
+    };
+  }
+
+  $('btnClose').onclick = function () {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage('close_widget');
+    }
+  };
+
+  $('btnOpenMain').onclick = function () {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage('open_main');
+    }
+  };
+
+  connect();
+})();
+</script>
+</body>
+</html>

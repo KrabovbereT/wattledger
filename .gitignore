@@ -1,0 +1,30 @@
+# Сборка Rust
+/target/
+**/*.rs.bk
+
+# .NET (старые прототипы)
+bin/
+obj/
+
+# Сборочные артефакты и логи
+*.log
+dist/
+installer/installer_dist/
+installer/dist/
+.checkpoints/
+run-data/
+shots/
+node_modules/
+
+# Личные пути и временные файлы (не публиковать)
+ws-check.json
+tools/screenshot.ps1
+dotnet/tools/make-ico.ps1
+ws-client.ps1
+
+# Системные файлы
+Thumbs.db
+desktop.ini
+.DS_Store
+tools/innosetup-*.exe
+

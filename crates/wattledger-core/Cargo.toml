@@ -1,0 +1,19 @@
+[package]
+name = "wattledger-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "WattLedger: математика энергоучёта (DC->AC, kWh, тарифы, зоны) и хранилище истории"
+
+[lib]
+name = "wattledger_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde.workspace = true
+rusqlite.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

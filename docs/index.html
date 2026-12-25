@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WattLedger — учёт электроэнергии ПК: кВт·ч, рубли, потери БП</title>
+<meta name="description" content="WattLedger — энергетический учёт ПК для Windows: реальные датчики, кВт·ч и рубли, КПД блока питания, история и прозрачный виджет на рабочем столе.">
+<style>
+  :root{
+    --bg0:#0d0d10; --bg1:#141418; --panel:#18181c; --panel2:#1f1f25;
+    --line:#2a2a32; --text:#e8e8ec; --muted:#9b9ba6;
+    --amber:#fbbf24; --cyan:#38bdf8; --green:#4ade80; --pink:#f43f5e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    background:linear-gradient(180deg,var(--bg0) 0%,var(--bg1) 100%);
+    color:var(--text);line-height:1.55;min-height:100vh;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ===== Hero ===== */
+  header.hero{padding:64px 0 40px;text-align:center;
+    background:
+      radial-gradient(600px 260px at 50% -40px,rgba(251,191,36,.12),transparent 70%),
+      radial-gradient(500px 220px at 80% 0,rgba(56,189,248,.08),transparent 70%);}
+  .logo{display:inline-flex;align-items:center;gap:14px;margin-bottom:10px}
+  .logo svg{flex:none}
+  .logo h1{font-size:44px;font-weight:700;letter-spacing:-.5px}
+  .logo h1 .acc{color:var(--amber)}
+  .ver{display:inline-block;margin-left:8px;padding:2px 10px;border:1px solid var(--line);
+    border-radius:999px;font-size:13px;color:var(--muted);vertical-align:middle}
+  .tagline{font-size:20px;color:var(--cyan);font-weight:600;margin-bottom:14px}
+  .lead{max-width:720px;margin:0 auto 28px;color:var(--muted);font-size:16px}
+  .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:14px 28px;border-radius:12px;
+    font-size:17px;font-weight:600;transition:transform .12s,box-shadow .12s}
+  .btn:hover{text-decoration:none;transform:translateY(-1px)}
+  .btn-main{background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#1a1206;
+    box-shadow:0 6px 24px rgba(251,191,36,.25)}
+  .btn-main:hover{box-shadow:0 8px 30px rgba(251,191,36,.35)}
+  .btn-ghost{border:1px solid var(--line);color:var(--text);background:var(--panel)}
+  .btn-ghost:hover{border-color:#3a3a44}
+  .meta{color:var(--muted);font-size:13px}
+  .meta b{color:var(--green);font-weight:600}
+
+  /* ===== Sections ===== */
+  section{padding:44px 0}
+  h2{font-size:28px;margin-bottom:8px;letter-spacing:-.3px}
+  h2 .dot{color:var(--amber)}
+  .sub{color:var(--muted);margin-bottom:26px;max-width:760px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .card h3{font-size:16px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  .card p,.card li{font-size:14px;color:var(--muted)}
+  .card ul{list-style:none}
+  .card li{padding:3px 0 3px 18px;position:relative}
+  .card li::before{content:"›";position:absolute;left:2px;color:var(--amber)}
+  .ico{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;
+    justify-content:center;font-size:17px;flex:none}
+  .ico.amber{background:rgba(251,191,36,.14)} .ico.cyan{background:rgba(56,189,248,.14)}
+  .ico.green{background:rgba(74,222,128,.14)} .ico.pink{background:rgba(244,63,94,.14)}
+
+  /* ===== Screenshots ===== */
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  .shot{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .shot img{width:100%;display:block;background:#000}
+  .shot figcaption{padding:10px 14px;font-size:13px;color:var(--muted)}
+
+  /* widget mockup */
+  .mocks{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  @media(max-width:760px){.mocks{grid-template-columns:1fr}}
+  .mock{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .mock h3{font-size:15px;margin-bottom:12px;color:var(--muted);font-weight:600}
+  .wid{background:rgba(13,13,16,.9);border:1px solid #2f2f38;border-radius:12px;padding:14px 16px;
+    max-width:300px;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+  .wid .top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:8px}
+  .wid .big{font-size:26px;font-weight:700;color:var(--amber)}
+  .wid .big small{font-size:13px;color:var(--muted);font-weight:400}
+  .wid .rub{font-size:15px;color:var(--green);margin:2px 0 8px}
+  .wid .row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:2px 0}
+  .wid .row b{color:var(--text);font-weight:600}
+  .bars{display:flex;gap:3px;align-items:flex-end;height:26px;margin:8px 0}
+  .bars i{flex:1;background:linear-gradient(180deg,var(--cyan),rgba(56,189,248,.3));border-radius:2px}
+  .win{background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px}
+  .win .bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#131317;border-bottom:1px solid var(--line)}
+  .win .bar .d{width:9px;height:9px;border-radius:50%}
+  .win .body{padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .win .kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px}
+  .win .kpi .v{font-size:16px;font-weight:700;color:var(--cyan)}
+  .win .kpi .l{font-size:10px;color:var(--muted)}
+
+  /* ===== Steps ===== */
+  .steps{counter-reset:s;display:grid;gap:12px;max-width:760px}
+  .step{display:flex;gap:16px;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:16px 18px;align-items:flex-start}
+  .step::before{counter-increment:s;content:counter(s);flex:none;width:30px;height:30px;
+    border-radius:50%;background:rgba(251,191,36,.15);color:var(--amber);
+    display:flex;align-items:center;justify-content:center;font-weight:700}
+  .step b{display:block;margin-bottom:2px}
+  .step span{font-size:14px;color:var(--muted)}
+
+  /* ===== Req / new ===== */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+  .req li,.new li{font-size:14px;color:var(--muted);padding:4px 0 4px 20px;position:relative;list-style:none}
+  .req li::before{content:"✔";position:absolute;left:0;color:var(--green)}
+  .new li::before{content:"•";position:absolute;left:4px;color:var(--cyan)}
+  .new li b{color:var(--text)}
+
+  footer{border-top:1px solid var(--line);padding:28px 0 40px;margin-top:30px;
+    color:var(--muted);font-size:13px;text-align:center}
+  footer a{color:var(--muted);text-decoration:underline}
+  footer a:hover{color:var(--text)}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="logo">
+      <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
+        <rect x="2" y="2" width="48" height="48" rx="12" fill="#18181c" stroke="#fbbf24" stroke-width="2"/>
+        <path d="M28 8 L14 30 h9 L22 44 L38 21 h-9 Z" fill="#fbbf24"/>
+      </svg>
+      <h1>Watt<span class="acc">Ledger</span><span class="ver">v1.9.1</span></h1>
+    </div>
+    <div class="tagline">Учёт электроэнергии ПК: кВт·ч, рубли, потери БП</div>
+    <p class="lead">
+      WattLedger измеряет потребление компьютера по реальным датчикам, пересчитывает его
+      из DC в AC с учётом КПД блока питания и ведёт финансовый учёт: сколько киловатт-часов
+      и рублей «съедает» ПК за день, месяц и год. Накопление живёт в фоновой службе —
+      закрыть окно можно, счётчики не сбросятся.
+    </p>
+    <div class="cta">
+      <a class="btn btn-main" href="https://github.com/krabovbereT/wattledger/releases/latest">
+        ⬇&nbsp; Скачать для Windows (x64)
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/krabovbereT/wattledger/releases">
+        Все релизы и Changelog
+      </a>
+    </div>
+    <p class="meta">Windows 10 / 11 x64 · лицензия <b>MIT</b> · websocket только 127.0.0.1, внешних соединений нет</p>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Возможности<span class="dot">.</span></h2>
+    <p class="sub">Не «ещё один монитор ватт», а полноценный энергетический и финансовый учёт ПК.</p>
+    <div class="cards">
+      <div class="card">
+        <h3><span class="ico amber">🖥</span> Автоопределение железа</h3>
+        <ul>
+          <li>CPU Intel/AMD, GPU AMD/NVIDIA/Intel (включая ноутбуки iGPU + dGPU)</li>
+          <li>Плата, BIOS, память DDR4/DDR5, диски NVMe/SATA/HDD, сеть, мониторы</li>
+          <li>SMBIOS/DMI, CPUID, PCI/SetupAPI, WMI — без ручных настроек</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3><span class="ico cyan">📡</span> Реальные датчики</h3>
+        <ul>
+          <li>PDH: загрузка и частота CPU по ядрам, GPU Engine, диски, сеть</li>
+          <li>NVML (NVIDIA), ADL2/ADLX (AMD), IGCL (Intel), DXGI-память GPU, LHM</li>
+          <li>Если сенсора нет — честная оценка с пометкой <code>estimate</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3><span class="ico pink">🔌</span> Баланс DC → AC и потери БП</h3>
+        <ul>
+          <li>КПД блока питания: 80+ White / Bronze / Gold / Platinum / Titanium</li>
+          <li>Потери на нагрев БП: Вт, ₽/час, ₽/год при работе 24/7</li>
+          <li>Периферия и мониторы — отдельной строкой</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3><span class="ico green">₽</span> кВт·ч и рубли в реальном времени</h3>
+        <ul>
+          <li>Интегрирование мощности с периодом 1 с</li>
+          <li>Тарифы: одноставочный и зоны суток Т1/Т2/Т3</li>
+          <li>Сегодня, предыдущий день, месяц, год</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3><span class="ico amber">🗄</span> История в SQLite</h3>
+        <ul>
+          <li>День / месяц / год: таблицы и карточки периодов</li>
+          <li>Данные переживают перезапуски и обновления</li>
+          <li>Накопление в службе, а не в окне — счёт не теряется</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3><span class="ico cyan">🖼</span> Виджет и трей</h3>
+        <ul>
+          <li>Прозрачная карточка: поверх окон или закреплена на обоях (📌 WorkerW)</li>
+          <li>Позиция запоминается; uptime ПК и часы</li>
+          <li>Трею доверяете? «Выход» закрывает всё — окно и виджет</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="screens">
+  <div class="wrap">
+    <h2>Как выглядит<span class="dot">.</span></h2>
+    <p class="sub">Главное окно с вкладками CPU / GPU / Энергоучёт / История / Компоненты / Оборудование / Параметры.</p>
+    <div class="shots">
+      <figure class="shot">
+        <img src="screenshots/main-live.png" alt="Главное окно WattLedger — энергоучёт" loading="lazy">
+        <figcaption>Энергоучёт: карточки кВт·ч и ₽, стек-график, потери БП</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="screenshots/main-live2.png" alt="WattLedger — графики CPU" loading="lazy">
+        <figcaption>Вкладки CPU/GPU: загрузка по ядрам, температура, мощность</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="screenshots/hw-inventory.png" alt="WattLedger — оборудование" loading="lazy">
+        <figcaption>Оборудование: инвентарь ПК и статус источников данных</figcaption>
+      </figure>
+    </div>
+    <div class="mocks">
+      <div class="mock">
+        <h3>Виджет на рабочем столе (макет)</h3>
+        <div class="wid">
+          <div class="top"><span>⚡ WattLedger — из розетки</span><span>📌 ✕</span></div>
+          <div class="big">142,3 <small>Вт AC</small></div>
+          <div class="rub">Потрачено: 3,47 ₽</div>
+          <div class="bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:50%"></i><i style="height:80%"></i><i style="height:60%"></i><i style="height:95%"></i><i style="height:70%"></i><i style="height:45%"></i></div>
+          <div class="row"><span>Сегодня</span><b>1,24 кВт·ч · 6,31 ₽</b></div>
+          <div class="row"><span>Месяц</span><b>28,7 кВт·ч · 146 ₽</b></div>
+          <div class="row"><span>Год</span><b>198 кВт·ч · 1 009 ₽</b></div>
+        </div>
+      </div>
+      <div class="mock">
+        <h3>Главное окно — энергоучёт (макет)</h3>
+        <div class="win">
+          <div class="bar">
+            <span class="d" style="background:#f43f5e"></span><span class="d" style="background:#fbbf24"></span><span class="d" style="background:#4ade80"></span>
+            <span style="margin-left:6px;color:#9b9ba6">⚡ WattLedger v1.9.1 · uptime 3:12:44</span>
+          </div>
+          <div class="body">
+            <div class="kpi"><div class="v">142,3 Вт</div><div class="l">Сейчас из розетки</div></div>
+            <div class="kpi"><div class="v">8,4 Вт</div><div class="l">Потери БП (нагрев)</div></div>
+            <div class="kpi"><div class="v">1,24 кВт·ч</div><div class="l">Сегодня накоплено</div></div>
+            <div class="kpi"><div class="v">6,31 ₽</div><div class="l">₽/час · тариф 5,08 ₽</div></div>
+            <div class="kpi"><div class="v">31 ₽</div><div class="l">₽/год потери БП 24/7</div></div>
+            <div class="kpi"><div class="v">1 с</div><div class="l">Обновление Snapshot</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Как установить<span class="dot">.</span></h2>
+    <p class="sub">Четыре шага — и счётчик уже тикает.</p>
+    <div class="steps">
+      <div class="step"><div><b>Скачайте установщик</b><span>WattLedger-Setup-v1.9.1-x64.exe из <a href="https://github.com/krabovbereT/wattledger/releases/latest">последнего релиза</a> (~3,5 МБ).</span></div></div>
+      <div class="step"><div><b>Запустите от администратора</b><span>Подтвердите UAC — программе нужен доступ к аппаратным датчикам.</span></div></div>
+      <div class="step"><div><b>Пройдите мастер</b><span>Во время установки откроется окно Changelog со списком изменений; ярлыки появятся в меню «Пуск».</span></div></div>
+      <div class="step"><div><b>Готово</b><span>Служба WattLedgerService установится и запустится автоматически; иконка ⚡ появится в трее.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="req">
+  <div class="wrap">
+    <div class="two">
+      <div class="card">
+        <h3><span class="ico green">⚙</span> Системные требования</h3>
+        <ul class="req">
+          <li>Windows 10 / 11, x64</li>
+          <li>WebView2 Runtime (обычно уже установлен в Windows)</li>
+          <li>Права администратора при установке и для службы датчиков</li>
+          <li>~50–100 МБ свободного места на диске</li>
+        </ul>
+      </div>
+      <div class="card new">
+        <h3><span class="ico amber">✨</span> Что нового в 1.9.1</h3>
+        <ul class="new">
+          <li><b>Число ядер CPU — из ОС.</b> На гибридных Intel CPUID завышал ядра до 64; исправлено.</li>
+          <li><b>Спарклайн «Память»</b> в честной шкале 0..100%.</li>
+          <li><b>1.9.0:</b> выход из трея закрывает и виджет; все GPU в сайдбаре с живыми данными.</li>
+        </ul>
+        <p style="margin-top:10px"><a href="https://github.com/krabovbereT/wattledger/blob/main/docs/CHANGELOG.md">Полный CHANGELOG →</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="more">
+  <div class="wrap">
+    <h2>Подробнее<span class="dot">.</span></h2>
+    <div class="cards">
+      <div class="card">
+        <h3><span class="ico cyan">📊</span> Презентация</h3>
+        <p>Полноценная интерактивная презентация: архитектура, датчики, интерфейс, точность данных и ограничения.</p>
+        <p style="margin-top:8px"><a href="presentation.html">Открыть презентацию →</a></p>
+      </div>
+      <div class="card">
+        <h3><span class="ico amber">📦</span> Репозиторий и релизы</h3>
+        <p>Исходный код (Rust), установщик Inno Setup, SHA256-суммы к каждому релизу.</p>
+        <p style="margin-top:8px"><a href="https://github.com/krabovbereT/wattledger">github.com/krabovbereT/wattledger →</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    WattLedger v1.9.1 · лицензия <a href="https://github.com/krabovbereT/wattledger/blob/main/LICENSE">MIT</a> ·
+    <a href="https://github.com/krabovbereT/wattledger">GitHub</a> ·
+    <a href="presentation.html">Презентация</a>
+    <br>© 2026 krabov_beret
+  </div>
+</footer>
+
+</body>
+</html>

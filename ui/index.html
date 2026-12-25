@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WattLedger — учет кВт·ч и ₽</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23131316'/%3E%3Cpath d='M35 8L14 36h16l-3 20 23-30H34z' fill='%23fbbf24'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg:#131316; --panel:#18181c; --panel2:#1f1f24; --border:#2a2a30;
+    --text:#e4e4e7; --muted:#8b8b94; --dim:#6b6b74;
+    --cyan:#38bdf8; --pink:#f43f5e; --purple:#818cf8; --amber:#f59e0b;
+    --green:#4ade80; --red:#f87171; --orange:#fb923c;
+  }
+  * { box-sizing:border-box; font-family:"Segoe UI", system-ui, -apple-system, sans-serif; user-select:none; }
+  html,body { margin:0; padding:0; width:100%; height:100%; background:#0c0c0e; color:var(--text); overflow:hidden; }
+
+  body.widget-mode { background:transparent !important; margin:0; padding:0; overflow:hidden; }
+  body:not(.widget-mode) .desktop-widget { display:none !important; }
+  body.widget-mode .window { display:none !important; }
+  body.widget-mode .desktop-widget {
+    position:fixed !important; left:0; top:0; width:100vw; height:100vh;
+    border:none !important; outline:none !important; box-sizing:border-box;
+    border-radius:14px; margin:0; display:block !important;
+    background:rgba(17, 17, 22, 0.94);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08), 0 14px 36px rgba(0,0,0,0.65);
+  }
+  body.widget-mode .desktop-widget.pinned {
+    box-shadow:inset 0 0 0 1.5px rgba(74,222,128,0.85), 0 14px 36px rgba(0,0,0,0.55);
+  }
+
+  .window { width:100vw; height:100vh; background:var(--bg); display:flex; flex-direction:column; border:1px solid #26262b; }
+  .titlebar { height:34px; background:#16161a; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 10px; font-size:12px; color:var(--muted); -webkit-app-region:drag; }
+  .title-left { display:flex; align-items:center; gap:8px; color:var(--text); font-weight:600; }
+  .title-icon { width:18px; height:18px; border-radius:5px; background:linear-gradient(135deg,#fbbf24,#f97316); display:inline-flex; align-items:center; justify-content:center; color:#0c0c0e; font-weight:900; font-size:11px; }
+  .win-controls { display:flex; gap:10px; font-size:12px; color:var(--muted); align-items:center; -webkit-app-region:no-drag; }
+  .win-controls span { cursor:pointer; padding:2px 6px; border-radius:4px; }
+  .win-controls span:hover { background:var(--panel2); color:var(--text); }
+  .uptime-chip { display:inline-flex; align-items:center; gap:6px; background:#101014; border:1px solid #2e2e38;
+    border-radius:6px; padding:2px 8px; font-size:11.5px; color:#e4e4e7; font-variant-numeric:tabular-nums;
+    -webkit-app-region:no-drag; white-space:nowrap; }
+  .uptime-dot { width:6px; height:6px; border-radius:50%; background:#22d3ee; box-shadow:0 0 6px rgba(34,211,238,0.9); flex:none; }
+
+  .toolbar { height:40px; background:#16161a; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 10px; }
+  .toolbar-left { display:flex; align-items:center; gap:4px; }
+  .icon-btn { width:34px; height:30px; border-radius:6px; border:1px solid transparent; background:transparent; color:var(--muted); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:15px; }
+  .icon-btn:hover { background:var(--panel2); color:var(--text); }
+  .icon-btn.active { background:#23232a; color:var(--text); border-color:#35353e; box-shadow:inset 0 -2px 0 var(--cyan); }
+  .toolbar-right { display:flex; align-items:center; gap:8px; }
+  .pill-btn { background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:5px 11px; font-size:11.5px; cursor:pointer; }
+  .pill-btn:hover { border-color:var(--cyan); }
+  .pill-btn.active { border-color:var(--cyan); color:var(--cyan); }
+
+  .workspace { flex:1; display:flex; min-height:0; }
+  .sidebar { width:276px; background:#151518; border-right:1px solid var(--border); overflow-y:auto; padding:8px; flex-shrink:0; }
+  .comp-item { display:flex; align-items:center; justify-content:space-between; padding:5px 8px; border-radius:6px; margin-bottom:3px; cursor:pointer; border-left:2px solid transparent; }
+  .comp-item:hover { background:#1e1e23; }
+  .comp-item.active { background:#202026; border-left-color:var(--cyan); }
+  .comp-info { min-width:0; flex:1; padding-right:6px; }
+  .comp-title { font-size:12px; font-weight:600; }
+  .comp-sub { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .comp-sub2 { font-size:11px; color:var(--dim); margin-top:1px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mini-canvas { width:82px; height:34px; background:#101013; border:1px solid #2b2b33; border-radius:4px; flex-shrink:0; }
+  .ac-badge { font-size:10px; background:rgba(245,158,11,0.15); color:var(--amber); border:1px solid rgba(245,158,11,0.35); border-radius:4px; padding:1px 4px; margin-left:4px; }
+
+  .main { flex:1; padding:14px 18px; overflow-y:auto; min-width:0; background:#141417; }
+  .main-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; gap:12px; flex-wrap:wrap; }
+  .main-title-row { display:flex; align-items:center; gap:10px; }
+  .main-title { font-size:20px; font-weight:700; }
+  .sub-tabs { display:flex; gap:4px; }
+  .sub-tab { background:#1d1d22; border:1px solid var(--border); color:var(--muted); padding:4px 10px; border-radius:6px; font-size:12px; cursor:pointer; }
+  .sub-tab.active { background:#26262e; color:var(--text); border-color:#3a3a45; }
+  .device-name { font-size:13px; color:var(--muted); text-align:right; }
+
+  .section-label { display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:var(--muted); margin:10px 0 5px; }
+  .chart-row-3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .chart-row-4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+  .chart-row-2 { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-top:8px; }
+  /* v1.8: экран «Оборудование» — компактная колонка до 1500px, 2 колонки карточек,
+     на узком окне — 1 колонка; таблицы не выходят за границы карточки. */
+  .hw-wrap { max-width:1500px; margin:0 auto; width:100%; }
+  .hw-wrap .chart-box { min-width:0; }
+  .hw-wrap .argus-table { table-layout:fixed; }
+  .hw-wrap .argus-table td, .hw-wrap .argus-table th { word-break:break-word; overflow-wrap:anywhere; }
+  @media (max-width: 1100px) {
+    .hw-wrap .chart-row-2 { grid-template-columns:1fr; }
+  }
+  .chart-box { background:#151518; border:1px solid #26262d; border-radius:6px; padding:8px 10px 6px; position:relative; }
+  .chart-head { display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:var(--muted); margin-bottom:5px; gap:8px; flex-wrap:wrap; }
+  .chart-head b { color:var(--text); }
+  .chart-canvas { width:100%; height:84px; display:block; }
+  .chart-canvas.tall { height:92px; }
+  .chart-canvas.core { height:56px; }
+  .chart-canvas.energy-big { height:230px; cursor:crosshair; }
+  .chart-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11px; color:var(--muted); margin-top:6px; flex-wrap:wrap; }
+
+  .stats-grid { display:grid; grid-template-columns:repeat(5, 1fr); gap:12px; margin-top:14px; }
+  .stat-cell .s-label { font-size:11px; color:var(--muted); }
+  .stat-cell .s-val { font-size:15px; font-weight:600; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .stat-cell .s-sub { font-size:10.5px; color:var(--dim); margin-top:1px; }
+  .cyan { color:var(--cyan); } .pink { color:var(--pink); } .amber { color:var(--amber); } .green { color:var(--green); } .purple { color:var(--purple); }
+
+  /* Энергоучёт: верхняя карточка и блок БП */
+  .energy-hero { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:12px; margin-bottom:12px; }
+  .eh-card { background:#16161b; border:1px solid #2b2b35; border-radius:10px; padding:12px 14px; }
+  .eh-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.4px; }
+  .eh-watts { font-size:30px; font-weight:800; color:var(--amber); margin-top:4px; font-variant-numeric:tabular-nums; }
+  .eh-rub { font-size:15px; font-weight:700; color:var(--green); margin-top:2px; }
+  .eh-sub { font-size:11px; color:var(--muted); margin-top:4px; line-height:1.45; }
+
+  .psu-card { background:#15151a; border:1px solid #2f2f3a; border-radius:10px; padding:14px; margin-top:12px; }
+  .psu-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .psu-title { font-size:13px; font-weight:700; color:var(--cyan); }
+  .psu-model { font-size:11.5px; color:var(--muted); }
+  .psu-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  .psu-kpi { background:#111115; border:1px solid #282832; border-radius:8px; padding:10px; }
+  .psu-kpi .l { font-size:11px; color:var(--muted); }
+  .psu-kpi .v { font-size:17px; font-weight:700; margin-top:3px; font-variant-numeric:tabular-nums; }
+  .psu-kpi .s { font-size:10.5px; color:var(--dim); margin-top:2px; }
+  .psu-load-bar { height:9px; background:#0d0d10; border-radius:99px; overflow:hidden; margin-top:8px; display:flex; }
+  .psu-bar-dc { height:100%; background:var(--cyan); }
+  .psu-bar-loss { height:100%; background:var(--orange); }
+  .psu-legend { display:flex; gap:14px; font-size:11px; color:var(--muted); margin-top:6px; flex-wrap:wrap; }
+  .psu-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+
+  .chart-toolbar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .chip { font-size:11px; padding:3px 8px; border-radius:99px; border:1px solid #353540; background:#1b1b21; color:var(--muted); cursor:pointer; }
+  .chip.active { color:var(--text); border-color:currentColor; }
+  .range-btn { font-size:11px; padding:3px 8px; border-radius:5px; border:1px solid #353540; background:#1b1b21; color:var(--muted); cursor:pointer; }
+  .range-btn.active { background:#282832; color:var(--cyan); border-color:var(--cyan); }
+
+  .chart-tooltip {
+    position:absolute; pointer-events:none; display:none; z-index:20;
+    background:rgba(16,16,22,0.96); border:1px solid #3d3d4c; border-radius:8px;
+    padding:8px 10px; font-size:11.5px; color:var(--text); box-shadow:0 8px 24px rgba(0,0,0,0.6);
+    min-width:190px;
+  }
+  .chart-tooltip .tt-row { display:flex; justify-content:space-between; gap:12px; margin-top:2px; }
+  .chart-tooltip .tt-row b { font-variant-numeric:tabular-nums; }
+
+  table.argus-table { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; }
+  table.argus-table th { text-align:left; color:var(--muted); font-weight:500; border-bottom:1px solid var(--border); padding:6px; font-size:11px; }
+  table.argus-table td { padding:6px; border-bottom:1px solid #222228; font-variant-numeric:tabular-nums; }
+  table.argus-table td.num, table.argus-table th.num { text-align:right; }
+  table.argus-table tr.total-row td { font-weight:700; border-top:1px solid #353540; background:#18181d; }
+  table.argus-table tr.grand-row td { font-weight:700; color:var(--amber); border-top:1px solid #44444f; background:#1a1a20; }
+
+  .settings-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:12px; margin-top:10px; }
+  .field-box { background:#17171b; border:1px solid var(--border); border-radius:6px; padding:10px 12px; }
+  .field-box label { display:block; font-size:11px; color:var(--muted); margin-bottom:5px; }
+  .field-box input, .field-box select { width:100%; background:#101013; color:var(--text); border:1px solid #30303a; border-radius:5px; padding:6px 8px; font-size:12px; outline:none; }
+  .field-box input:focus, .field-box select:focus { border-color:var(--cyan); }
+
+  .statusbar { height:30px; background:#16161a; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 12px; font-size:11px; color:var(--muted); }
+  .status-left, .status-right { display:flex; align-items:center; gap:14px; }
+  .status-badge { display:inline-flex; align-items:center; gap:4px; border:1px solid var(--border); border-radius:4px; padding:1px 6px; font-size:10.5px; }
+  .status-badge.admin { color:var(--text); border-color:#3d3d48; }
+  .dot-green { width:7px; height:7px; border-radius:50%; background:var(--green); display:inline-block; }
+  .dot-amber { width:7px; height:7px; border-radius:50%; background:var(--amber); display:inline-block; }
+
+  /* Виджет рабочего стола */
+  .desktop-widget {
+    position:fixed; right:22px; bottom:46px; width:272px;
+    background:rgba(19, 19, 24, 0.28);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border:1px solid #3a3a46; border-radius:14px;
+    box-shadow:0 16px 42px rgba(0,0,0,0.65);
+    padding:11px 13px; z-index:9999;
+    -webkit-app-region:drag;
+  }
+  .desktop-widget.hidden { display:none; }
+  body.widget-hidden .desktop-widget { display:none; }
+  .desktop-widget.pinned { border-color:#4ade80; box-shadow:0 0 0 1px rgba(74,222,128,0.4), 0 16px 42px rgba(0,0,0,0.65); }
+  /* при прилипании перетаскивание окна заблокировано, но кнопки остаются кликабельными */
+  .desktop-widget.pinned, .desktop-widget.pinned * { -webkit-app-region:no-drag !important; }
+  .dw-btns button.pinned { color:#4ade80; border-color:#4ade80; }
+  .dw-head { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; margin-bottom:4px; }
+  .dw-time { display:flex; justify-content:space-between; align-items:center; font-size:10.5px; color:var(--muted);
+    margin:1px 0 3px; font-variant-numeric:tabular-nums; }
+  .dw-time #dwClock { color:var(--dim); }
+  .dw-btns { display:flex; gap:4px; -webkit-app-region:no-drag; }
+  .dw-btns button { background:#202026; border:1px solid #353540; color:var(--muted); border-radius:4px; width:22px; height:20px; font-size:11px; cursor:pointer; }
+  .dw-btns button:hover { color:var(--text); border-color:var(--cyan); }
+  .dw-big { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .dw-big .w { font-size:20px; font-weight:800; color:var(--amber); font-variant-numeric:tabular-nums; }
+  .dw-big small { font-size:11px; color:var(--muted); font-weight:400; }
+  .dw-cost-wrap { text-align:right; -webkit-app-region:no-drag; display:flex; align-items:baseline; gap:5px; }
+  .dw-cost-wrap small { font-size:11px; color:var(--muted); }
+  .dw-cost { font-size:20px; font-weight:800; color:#4ade80; font-variant-numeric:tabular-nums;
+    text-shadow:0 0 8px rgba(74,222,128,0.85), 0 0 20px rgba(74,222,128,0.5); }
+  .dw-cost small { font-size:11px; color:#4ade80; }
+  .dw-rub { font-size:13px; font-weight:700; color:var(--green); margin-top:1px; }
+  .dw-sub { font-size:11px; color:var(--muted); margin-top:3px; }
+  .dw-canvas { width:100%; height:40px; display:block; margin:6px 0 4px; background:#101013; border:1px solid #26262e; border-radius:5px; }
+  .dw-row { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:3px; }
+  .dw-row b { color:var(--text); font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+
+<div class="window">
+  <div class="titlebar">
+    <div class="title-left">
+      <span class="title-icon">⚡</span>
+      <span class="ver-slot" id="verTitle">WattLedger</span>
+      <span id="srcBadge" style="font-weight:400;color:var(--muted);font-size:11px;margin-left:6px;">подключение к службе...</span>
+    </div>
+    <div class="uptime-chip" id="uptimeChip" title="Время работы с момента последней перезагрузки">
+      <span class="uptime-dot"></span>
+      <span class="uptime-label">ПК:</span>
+      <span class="uptime-val" id="sysUptime">—</span>
+    </div>
+    <div class="win-controls">
+      <span id="btnWidgetTop" title="Показать/скрыть виджет">▣ Виджет</span>
+      <span id="wcMin" title="Свернуть">—</span><span id="wcMax" title="Развернуть">□</span><span id="wcClose" title="Свернуть в трей">✕</span>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <button class="icon-btn" data-view="cpu" title="CPU">▦</button>
+      <button class="icon-btn active" data-view="gpu" title="GPU 0">〰</button>
+      <button class="icon-btn" data-view="energy" title="Энергоучёт">⚡</button>
+      <button class="icon-btn" data-view="history" title="История">↺</button>
+      <button class="icon-btn" data-view="components" title="Компоненты">❖</button>
+      <button class="icon-btn" data-view="hw" title="Оборудование">⌗</button>
+      <button class="icon-btn" data-view="settings" title="Параметры">⚙</button>
+    </div>
+    <div class="toolbar-right">
+      <button class="pill-btn" id="btnSnapshot">Срез +1 с</button>
+      <button class="pill-btn active" id="btnToggleWidget">🖥 Виджет</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="sidebar" id="sidebar"></div>
+    <div class="main" id="main"></div>
+  </div>
+
+  <div class="statusbar">
+    <div class="status-left">
+      <span class="ver-slot" id="verStatus">WattLedger</span>
+      <span id="uptimeStat">Время работы ПК: —</span>
+      <span>Потоки 3 113</span>
+      <span>Дескрипторы 108 903</span>
+      <span>Кэш 1,5 GB</span>
+    </div>
+    <div class="status-right">
+      <span id="wsStatus"><span class="dot-amber"></span> демо-режим</span>
+      <span><span class="dot-green"></span> Обновление 1 с</span>
+      <span class="status-badge admin">🛡 Администратор</span>
+    </div>
+  </div>
+</div>
+
+<div class="desktop-widget" id="desktopWidget">
+  <div class="dw-head">
+    <span>⚡ WattLedger — из розетки</span>
+    <div class="dw-btns">
+      <button id="dwPin" title="Закрепить на рабочем столе (обоях)">📌</button>
+      <button id="dwHide" title="Закрыть виджет">✕</button>
+    </div>
+  </div>
+  <div class="dw-time">
+    <span id="dwUptime" title="Время работы ПК с момента последней перезагрузки">⏱ —</span>
+    <span id="dwClock">--:--:--</span>
+  </div>
+  <div class="dw-big">
+    <div><span class="w" id="dwAc">0</span><small>Вт (AC)</small></div>
+    <div class="dw-cost-wrap"><small>Потрачено</small><div class="dw-cost" id="dwCost">0.00 <small>₽</small></div></div>
+  </div>
+  <div class="dw-rub"><span id="dwRubH">0.00</span> ₽/час · тариф <span id="dwTariff">5.00</span> ₽</div>
+  <div class="dw-sub" id="dwBreakdown">БП: — Вт · Потери БП: — Вт · Периферия: 45 Вт</div>
+  <canvas class="dw-canvas" id="dwSpark" width="280" height="40"></canvas>
+  <div class="dw-row"><span>Сегодня</span><b><span id="dwTodayKwh">0.000</span> кВт·ч · <span id="dwTodayRub">0.00</span> ₽</b></div>
+  <div class="dw-row"><span>Пред. день</span><b><span id="dwPrevDay">0.00 кВт·ч · 0.00 ₽</span></b></div>
+  <div class="dw-row"><span>Месяц</span><b><span id="dwMonth">0.0 кВт·ч · 0.0 ₽</span></b></div>
+  <div class="dw-row"><span>Год</span><b><span id="dwYear">0 кВт·ч · 0 ₽</span></b></div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+  var $ = function(id) { return document.getElementById(id); };
+  var isWidgetMode = location.search.indexOf('mode=widget') !== -1;
+  if (isWidgetMode) document.body.classList.add('widget-mode');
+
+  // Версию внедряет приложение при старте WebView (CARGO_PKG_VERSION сборки);
+  // если внедрения нет (файл открыт напрямую в браузере) — остаются значения разметки.
+  (function () {
+    var v = window.__WL_VERSION__;
+    if (!v) return;
+    document.title = document.title.replace(/v\d+(\.\d+)*/, 'v' + v);
+    var slots = document.querySelectorAll('.ver-slot');
+    for (var i = 0; i < slots.length; i++) slots[i].textContent = 'WattLedger v' + v;
+  })();
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // Реальные имена/модели приходят из Snapshot.hardware (инвентарь службы) и
+  // подставляются в applyHwIdentity(). Здесь — нейтральные заглушки демо-режима:
+  // Никаких «профилей» конкретного ПК (5800X/RX 7800 XT и т.п.) в интерфейсе нет.
+  var HW = {
+    cpu: { id:'cpu', name:'CPU — ожидание службы', load:61, freq:4.43, temp:65, watts:95, baseFreq:3.40, source:'источник определяется службой' },
+    ram: { id:'ram', name:'Память — ожидание службы', type:'', used:'—', totalGb:0, usedGb:0, loadPct:0, watts:9.0 },
+    gpu: {
+      // v1.8: никаких демо-констант — только данные службы. Null = «датчик недоступен» (UI показывает «—»).
+      id:'gpu', name:'GPU — ожидание службы', load:0, coreFreq:null, memFreq:null, volt:null,
+      temp:null, fan:null, watts:0,
+      vramUsedGb:null, vramTotalGb:null, vramSharedUsedGb:null, vramSharedTotalGb:null,
+      engine3d:null, engineCopy:null, engineCompute:null, sleeping:false,
+      driver:'—', driverDate:'—',
+      dx:'—', maxTemp:'—', engines:null, maxCoreFreq:'—', source:'источник определяется службой'
+    },
+    disks: [],
+    eth: { id:'eth', name:'Сеть — ожидание службы', watts:1.5, rx:0, tx:0, active:false }
+  };
+
+  var settings = {
+    tariff: 5.00, tariffPeak: 6.50, tariffNight: 3.20, useZones: false,
+    psuModel: '80+ Gold 750W', psuCapacity: 750, psuEff: 0.90,
+    boardWatts: 35.0, extWatts: 45.0,
+    monitorsCount: 0, monitorW: 25.0,
+    wsUrl: 'ws://127.0.0.1:8765'
+  };
+
+  var state = {
+    view:'energy', subTab:'overview', selected:'energy', historyTab:'day',
+    live:[], todayKwh:0, todayRub:0, kwhTotal:0, lastTick:performance.now(),
+    prevDayKwh:0, prevDayRub:0, monthKwh:0, monthRub:0, yearKwh:0, yearRub:0,
+    uptimeSec:null,
+    ws:null, wsConnected:false,
+    energyRange:60,
+    seriesVisible:{ cpu:true, gpu:true, other:true, psuLoss:true, ext:true, ac:true },
+    hist:{ days:[], months:[], years:[] },
+    // v1.6: hardware probe из Snapshot (источники + инвентарь), экран «Оборудование».
+    hwInv:null, hwSources:[], hwTs:0,
+    // v1.8: список GPU из Snapshot (переключатель GPU 0/GPU 1), индекс выбранного.
+    gpuList:[], gpuIdx:0,
+    // v1.9: ключ имён всех адаптеров из инвентаря — перерисовка сайдбара при их изменении.
+    gpuNamesKey:'',
+    // v1.8: история загрузки по ядрам (Snapshot.cpu.cores_pct) — графики ядер без синусоиды.
+    coreHist:[],
+    // Версия службы (Snapshot.version) — titlebar/statusbar/документ.
+    version:''
+  };
+
+  function currentRate(d) {
+    d = d || new Date();
+    if (!settings.useZones) return settings.tariff;
+    var h = d.getHours();
+    if ((h >= 7 && h < 10) || (h >= 17 && h < 21)) return settings.tariffPeak;
+    if (h >= 23 || h < 7) return settings.tariffNight;
+    return settings.tariff;
+  }
+  function diskW(d) { return typeof d.watts === 'number' ? d.watts : d.idle + (d.active - d.idle) * (d.load / 100); }
+  // «X д HH:MM:SS» / «HH:MM:SS» — время работы системы от сервиса (GetTickCount64).
+  function fmtUptime(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return d > 0 ? d+' д '+pad2(h)+':'+pad2(m)+':'+pad2(s) : pad2(h)+':'+pad2(m)+':'+pad2(s);
+  }
+  // ₽ за сегодня: серверное day_rub, если пришли; иначе расчёт по тарифу (демо).
+  function todayRubNow(rate) { return state.todayRub > 0 ? state.todayRub : state.todayKwh * rate; }
+  function allDisksW() { var s=0; for (var i=0;i<HW.disks.length;i++) s+=diskW(HW.disks[i]); return s; }
+  function totalDcW() { return HW.cpu.watts + HW.gpu.watts + HW.ram.watts + allDisksW() + HW.eth.watts + settings.boardWatts; }
+  function normEff(v){ v = Number(v); if(!isFinite(v) || v<=0) return 0.90; return v > 1 ? v/100 : v; }
+
+  // Версия из Snapshot.version службы: titlebar, statusbar, document.title.
+  function applyVersion(v) {
+    if (!v || v === state.version) return;
+    state.version = v;
+    document.title = 'WattLedger v'+v+' — учет кВт·ч и ₽';
+    var t = $('verTitle'), s = $('verStatus');
+    if (t) t.textContent = 'WattLedger v'+v;
+    if (s) s.textContent = 'WattLedger v'+v;
+  }
+
+  // Реальная «шапка» железа из Snapshot.hardware (инвентарь службы): модели
+  // CPU/GPU/ОЗУ/дисков/сети → HW.* → перерисовка сайдбара и текущего экрана.
+  // Никаких захардкоженных профилей конкретного ПК — всё из данных службы.
+  // Дополнительно: machine_id в localStorage — при смене машины локальный кэш
+  // (ключи wl_*) очищается и интерфейс перезагружается.
+  function applyHwIdentity(inv) {
+    try {
+      if (!inv) return;
+      var changed = false;
+      var cpu = inv.cpu || {};
+      if (cpu.name && cpu.name !== HW.cpu.name) { HW.cpu.name = cpu.name; changed = true; }
+      var g = (Array.isArray(inv.gpus) && inv.gpus.length) ? inv.gpus[Math.min(state.gpuIdx, inv.gpus.length-1)] : null;
+      if (g && g.name && g.name !== HW.gpu.name) {
+        HW.gpu.name = g.name; changed = true;
+      }
+      // v1.9: сайдбар показывает все адаптеры — следим за именами всего инвентаря GPU.
+      var gpuNamesNow = Array.isArray(inv.gpus)
+        ? inv.gpus.map(function(x){ return x.name || ''; }).join('|') : '';
+      if (gpuNamesNow && gpuNamesNow !== state.gpuNamesKey) {
+        state.gpuNamesKey = gpuNamesNow; changed = true;
+      }
+      var mods = inv.ram_modules || [];
+      if (mods.length) {
+        var total = 0, rtype = '', speed = 0;
+        for (var i=0;i<mods.length;i++) {
+          total += mods[i].capacity_gb || 0;
+          if (!rtype && mods[i].memory_type) rtype = mods[i].memory_type;
+          if (!speed && mods[i].speed_mhz) speed = mods[i].speed_mhz;
+        }
+        if (total > 0) {
+          var nm = String(Math.round(total*10)/10).replace('.',',')+' GB'+(rtype?' '+rtype:'')+(speed?' '+speed:'');
+          if (nm !== HW.ram.name) { HW.ram.name = nm; changed = true; }
+          HW.ram.type = rtype;
+        }
+      }
+      var ds = inv.disks || [];
+      var disksChanged = ds.length !== HW.disks.length ||
+        (ds.length && HW.disks.length && String(ds[0].model || '') !== String(HW.disks[0].name || ''));
+      if (disksChanged && ds.length) {
+        var nd = [];
+        for (var j=0;j<ds.length;j++) {
+          var d = ds[j];
+          var iface = String(d.interface || ''), media = String(d.media_type || '');
+          var isNvme = (iface+' '+media).toLowerCase().indexOf('nvme') >= 0;
+          nd.push({ id:'d'+j, title:'Диск '+j, name:d.model || ('Диск '+j), number:(typeof d.number==='number'?d.number:j),
+            type: iface || media || 'HDD/SSD', load:0, temp:null, readBps:0, writeBps:0,
+            idle: isNvme ? 2.2 : 1.5, active: isNvme ? 6.5 : 5.0 });
+        }
+        HW.disks = nd; changed = true;
+      }
+      var nets = inv.nets || [];
+      for (var k=0;k<nets.length;k++) {
+        var n = nets[k];
+        if (n.physical && n.connected && n.name && n.name !== HW.eth.name) { HW.eth.name = n.name; changed = true; break; }
+      }
+      // machine_id: смена машины → очистка локального кэша wl_* и перезагрузка UI.
+      var mid = ((inv.ident || {}).machine_id || '');
+      if (mid) {
+        var last = '';
+        try { last = localStorage.getItem('wl_machine_id') || ''; } catch(e) {}
+        if (last && last !== mid) {
+          try {
+            var rm = [];
+            for (var q=0;q<localStorage.length;q++) { var key = localStorage.key(q); if (key && key.indexOf('wl_')===0) rm.push(key); }
+            for (var r=0;r<rm.length;r++) localStorage.removeItem(rm[r]);
+            localStorage.setItem('wl_machine_id', mid);
+          } catch(e) {}
+          location.reload();
+          return;
+        }
+        try { localStorage.setItem('wl_machine_id', mid); } catch(e) {}
+      }
+      if (changed) { renderSidebar(); renderMain(); }
+    } catch(e) {}
+  }
+
+  // Поля формы → ключи сервиса. Сервис ждёт {cmd:'set_config', settings:{ключ:"строка"}}
+  // (см. ALLOWED_KEYS в wattledger-service). КПД храним в процентах.
+  function settingsToWire() {
+    var zones = !!settings.useZones;
+    var w = {
+      tariff_single_rub_per_kwh: String(settings.tariff),
+      tariff_mode: zones ? 'zones' : 'single',
+      price_t1: String(zones ? settings.tariffPeak : settings.tariff),
+      price_t2: String(zones ? settings.tariff : settings.tariff),
+      price_t3: String(zones ? settings.tariffNight : settings.tariff),
+      psu_efficiency_pct: String(Math.round(normEff(settings.psuEff) * 100)),
+      psu_model: String(settings.psuModel || ''),
+      psu_capacity_w: String(settings.psuCapacity),
+      board_vrm_fans_w: String(settings.boardWatts),
+      monitor_periphery_w: String(settings.extWatts),
+      monitor_w_per_unit: String(settings.monitorW),
+      monitors_count: String(settings.monitorsCount)
+    };
+    if (zones) {
+      // Часовые полосы UI: пик 7–10 и 17–21, ночь 23–7, остальное — полупик.
+      w.zones_spans = JSON.stringify([
+        { zone: 'T1', start: 7,  end: 10 }, { zone: 'T1', start: 17, end: 21 },
+        { zone: 'T2', start: 10, end: 17 }, { zone: 'T2', start: 21, end: 23 },
+        { zone: 'T3', start: 23, end: 24 }, { zone: 'T3', start: 0,  end: 7 }
+      ]);
+    }
+    var addr = String(settings.wsUrl || '').replace(/^wss?:\/\//i, '');
+    if (addr) w.ws_address = addr;
+    return w;
+  }
+
+  // Ключи сервиса → поля формы (ответ get_config, type:'config').
+  function applyWireSettings(s) {
+    if (!s) return;
+    function num(k, dflt) { var v = parseFloat(s[k]); return isFinite(v) ? v : dflt; }
+    var zones = s.tariff_mode === 'zones';
+    settings.useZones = zones;
+    settings.tariff = zones ? num('price_t2', settings.tariff)
+                            : num('tariff_single_rub_per_kwh', settings.tariff);
+    settings.tariffPeak = num('price_t1', settings.tariffPeak);
+    settings.tariffNight = num('price_t3', settings.tariffNight);
+    settings.psuEff = normEff(num('psu_efficiency_pct', 90));
+    if (typeof s.psu_model === 'string' && s.psu_model) settings.psuModel = s.psu_model;
+    settings.psuCapacity = num('psu_capacity_w', settings.psuCapacity);
+    settings.boardWatts = num('board_vrm_fans_w', settings.boardWatts);
+    settings.extWatts = num('monitor_periphery_w', settings.extWatts);
+    settings.monitorW = num('monitor_w_per_unit', settings.monitorW);
+    settings.monitorsCount = Math.round(num('monitors_count', settings.monitorsCount)) || 0;
+    if (typeof s.ws_address === 'string' && s.ws_address) settings.wsUrl = 'ws://' + s.ws_address;
+  }
+  function acSystemW() { return totalDcW() / normEff(settings.psuEff); }
+  function psuLossW() { return acSystemW() - totalDcW(); }
+  function monitorsW() { return (settings.monitorsCount || 0) * (settings.monitorW || 0); }
+  function extTotalW() { return settings.extWatts + monitorsW(); }
+  function totalAcW() { return acSystemW() + extTotalW(); }
+  // Человекочитаемые подписи источников CPU (сервис шлёт machine-строки)
+  function srcCpuLabel(s) {
+    if (s === 'estimate') return 'оценка (модель по TDP)';
+    if (s === 'adl2') return 'AMD ADL (CPU)';
+    if (s === 'rapl') return 'RAPL';
+    return s;
+  }
+
+  // v1.9: число видеоадаптеров и имя по индексу — для пунктов сайдбара «GPU 0, GPU 1, …».
+  // Основа — инвентарь службы (Win32_VideoController), подстраховка — телеметрия Snapshot.gpu.
+  function gpuCount() {
+    var invN = (state.hwInv && state.hwInv.gpus) ? state.hwInv.gpus.length : 0;
+    return Math.max(state.gpuList.length, invN, 1);
+  }
+  function gpuNameAt(i) {
+    var invGpus = (state.hwInv && state.hwInv.gpus) ? state.hwInv.gpus : [];
+    for (var q=0; q<invGpus.length; q++) {
+      var g = invGpus[q];
+      var gi = (typeof g.index === 'number') ? g.index : q;
+      if (gi === i && g.name) return g.name;
+    }
+    return (invGpus[i] && invGpus[i].name) || ('Видеоадаптер ' + i);
+  }
+
+  function renderSidebar() {
+    var el = $('sidebar'); if (!el) return;
+    var items = [
+      { id:'cpu', title:'CPU', sub:HW.cpu.name, color:'#38bdf8' },
+      { id:'ram', title:'Память', sub:HW.ram.name, color:'#818cf8' }
+    ];
+    // Диски — из инвентаря службы (applyHwIdentity), количество любое.
+    for (var di=0; di<HW.disks.length; di++) {
+      items.push({ id:HW.disks[di].id, title:HW.disks[di].title, sub:HW.disks[di].name, color:'#f59e0b' });
+    }
+    items.push({ id:'eth', title:'Ethernet', sub:HW.eth.name, color:'#4ade80' });
+    // v1.9: по одному пункту на каждый видеоадаптер (GPU 0, GPU 1, …) — все
+    // обнаруженные GPU видны в сайдбаре, а не только выбранный.
+    var gpuN = gpuCount();
+    for (var gi=0; gi<gpuN; gi++) {
+      items.push({ id:'gpu'+gi, title:'GPU '+gi, sub:gpuNameAt(gi), color:'#f43f5e' });
+    }
+    items.push(
+      { id:'hw', title:'Оборудование', sub:'источники и инвентарь', color:'#94a3b8' },
+      { id:'energy', title:'Энергоучёт', sub:'AC из розетки · БП · ₽', color:'#fbbf24', ac:true }
+    );
+    var html = '';
+    for (var i=0;i<items.length;i++) {
+      var it = items[i];
+      html += '<div class="comp-item ' + (it.id===state.selected?'active':'') + '" data-comp="'+it.id+'">' +
+        '<div class="comp-info"><div class="comp-title">'+it.title+(it.ac?'<span class="ac-badge">AC</span>':'')+'</div>' +
+        '<div class="comp-sub">'+it.sub+'</div><div class="comp-sub2" id="sb-'+it.id+'"></div></div>' +
+        '<canvas class="mini-canvas" width="82" height="34" data-spark="'+it.id+'"></canvas></div>';
+    }
+    el.innerHTML = html;
+    var nodes = el.querySelectorAll('.comp-item');
+    for (var j=0;j<nodes.length;j++) {
+      nodes[j].addEventListener('click', function() {
+        var id = this.getAttribute('data-comp');
+        // v1.9: клик по «GPU i» выбирает адаптер i и открывает его вкладку.
+        var gm = /^gpu(\d+)$/.exec(id);
+        if (gm) {
+          var gidx = parseInt(gm[1], 10);
+          if (isFinite(gidx)) state.gpuIdx = gidx;
+          if ((state.gpuList || []).length) applyGpuSelection();
+        }
+        state.selected = id;
+        state.view = /^gpu\d+$/.test(id) ? 'gpu'
+          : (id==='cpu'||id==='energy'||id==='hw') ? id : 'components';
+        renderSidebar(); renderMain(); syncToolbar();
+      });
+    }
+    updateSidebarTexts(); drawMiniSparks();
+  }
+
+  function updateSidebarTexts() {
+    var rate = currentRate();
+    if ($('sb-cpu')) $('sb-cpu').textContent = HW.cpu.load+'% '+HW.cpu.freq.toFixed(2).replace('.',',')+' GHz · '+HW.cpu.watts+' W'+(HW.cpu.source==='estimate'?' (оценка)':'');
+    if ($('sb-ram')) $('sb-ram').textContent = HW.ram.used+' · '+HW.ram.watts.toFixed(1)+' W';
+    for (var i=0;i<HW.disks.length;i++) {
+      var d=HW.disks[i], el=$('sb-'+d.id);
+      if (!el) continue;
+      // v1.8: реальные скорости PDH PhysicalDisk + занятость + температура.
+      var parts = [d.type+' '+d.load+'%'];
+      if (d.readBps || d.writeBps) parts.push('↓'+fmtBps(d.readBps)+' ↑'+fmtBps(d.writeBps));
+      if (d.temp) parts.push(d.temp+' °C');
+      el.textContent = parts.join(' · ');
+    }
+    if ($('sb-eth')) {
+      // v1.8: реальный трафик активного физического адаптера.
+      var ethParts = HW.eth.active !== false ? ['↓ '+fmtBps(HW.eth.rx), '↑ '+fmtBps(HW.eth.tx)] : [];
+      ethParts.push(HW.eth.watts.toFixed(1)+' W');
+      $('sb-eth').textContent = ethParts.join(' · ');
+    }
+    if ($('sb-hw')) {
+      var okN = 0; for (var q=0;q<state.hwSources.length;q++) if (state.hwSources[q].status==='ok') okN++;
+      $('sb-hw').textContent = state.hwSources.length ? (okN+' из '+state.hwSources.length+' источников ok') : 'источники не опрошены';
+    }
+    // v1.9: живая мощность каждого адаптера отдельно (state.gpuList = Snapshot.gpu).
+    var gl = state.gpuList || [];
+    for (var gi2=0; gi2<gpuCount(); gi2++) {
+      var elg = $('sb-gpu'+gi2); if (!elg) continue;
+      var g2 = gl[gi2]; var gpuParts = [];
+      if (g2) {
+        if (g2.sleeping) gpuParts.push('dGPU спит (Optimus)');
+        else {
+          gpuParts.push((typeof g2.load_pct==='number'?Math.round(g2.load_pct)+'%':'—'));
+          gpuParts.push((typeof g2.temp_c==='number'&&g2.temp_c>0?g2.temp_c+' °C':'— °C'));
+        }
+        gpuParts.push((typeof g2.board_w==='number'?Math.round(g2.board_w*10)/10:0)+' W');
+      }
+      elg.textContent = gpuParts.join(' · ');
+    }
+    if ($('sb-energy')) $('sb-energy').textContent = totalAcW().toFixed(0)+' Вт · потери БП '+psuLossW().toFixed(0)+' Вт · '+(totalAcW()/1000*rate).toFixed(2)+' ₽/ч';
+  }
+
+  // Плавная волна: лёгкое скользящее среднее убирает одиночные всплески тиков,
+  // квадратичные Безье через середины отрезков дают гладкую кривую вместо зигзага.
+  function smoothSeries(a, win) {
+    if (!win || win < 1 || a.length < 3) return a;
+    var out = [];
+    for (var i = 0; i < a.length; i++) {
+      var s = 0, n = 0;
+      var from = Math.max(0, i - win), to = Math.min(a.length - 1, i + win);
+      for (var k = from; k <= to; k++) { s += a[k]; n++; }
+      out.push(s / n);
+    }
+    return out;
+  }
+  function traceSmooth(ctx, pts) {
+    var n = pts.length;
+    if (n === 0) return;
+    if (n < 3) {
+      for (var i = 0; i < n; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]); else ctx.lineTo(pts[i][0], pts[i][1]); }
+      return;
+    }
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var j = 1; j < n - 1; j++) {
+      ctx.quadraticCurveTo(pts[j][0], pts[j][1], (pts[j][0] + pts[j + 1][0]) / 2, (pts[j][1] + pts[j + 1][1]) / 2);
+    }
+    ctx.lineTo(pts[n - 1][0], pts[n - 1][1]);
+  }
+
+  function drawMiniSparks() {
+    var cs = document.querySelectorAll('canvas[data-spark]');
+    for (var i=0;i<cs.length;i++) {
+      var c=cs[i], id=c.getAttribute('data-spark'), ctx=c.getContext('2d'), W=c.width, H=c.height;
+      ctx.clearRect(0,0,W,H);
+      var color = id==='cpu'?'#38bdf8':/^gpu\d+$/.test(id)?'#f43f5e':id==='ram'?'#818cf8':id==='eth'?'#4ade80':id==='energy'?'#fbbf24':'#f59e0b';
+      var vals=[];
+      for (var k=Math.max(0,state.live.length-24);k<state.live.length;k++) {
+        var p=state.live[k];
+        if (id==='eth') {
+          // v1.8: реальный трафик PDH Network Interface (rx+tx, байт/с).
+          vals.push(p.ethIo ? ((p.ethIo.rx||0)+(p.ethIo.tx||0)) : 0);
+        } else if (/^d\d+$/.test(id)) {
+          // v1.8: спарклайн диска d0..d5 — реальный read+write из Snapshot.disks.
+          var di2 = parseInt(id.slice(1), 10);
+          var io = (p.diskIo && p.diskIo[di2]) ? p.diskIo[di2] : null;
+          vals.push(io ? ((io.r||0)+(io.w||0)) : 0);
+        } else if (/^gpu\d+$/.test(id)) {
+          // v1.9: спарклайн адаптера gpu0..gpuN — мощность из state.live.gpuWs.
+          var gni = parseInt(id.slice(3), 10);
+          vals.push(p.gpuWs && typeof p.gpuWs[gni]==='number' ? p.gpuWs[gni]
+            : (gni===state.gpuIdx ? (p.gpuW||0) : 0));
+        } else {
+          // RAM берёт живую загрузку памяти из снимка службы (раньше сюда шёл 0 —
+          // ячейка «Память» выглядела мёртвой).
+          vals.push(id==='cpu'?p.cpuW:id==='gpu'?p.gpuW:id==='energy'?p.acW
+            :id==='ram'?((p.ramLoad!=null?p.ramLoad:p.ramW)||0):0);
+        }
+      }
+      if (vals.length<2) continue;
+      vals = smoothSeries(vals, 2);
+      // v1.9.1: проценты (Память) — фиксированная шкала 0..100%, без
+      // авномасштабирования: занятая половина выглядела «полной».
+      var maxV = (id==='ram') ? 100 : Math.max.apply(null, vals.concat([10]))*1.15;
+      var pts=[];
+      for (var v=0;v<vals.length;v++) {
+        pts.push([(v/(vals.length-1))*W, H-(vals[v]/maxV)*(H-6)-3]);
+      }
+      ctx.beginPath();
+      traceSmooth(ctx, pts);
+      ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();
+      var g=ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,color+'66'); g.addColorStop(1,color+'00');
+      ctx.fillStyle=g; ctx.fill();
+      ctx.beginPath();
+      traceSmooth(ctx, pts);
+      ctx.save(); ctx.shadowColor=color; ctx.shadowBlur=8;
+      ctx.strokeStyle=color; ctx.lineWidth=1.6; ctx.stroke(); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawChart(id, series, color, opts) {
+    opts = opts || {};
+    var c = $(id); if (!c) return;
+    var r = c.getBoundingClientRect(); if (r.width < 20) return;
+    var W = Math.floor(r.width), H = Math.floor(r.height);
+    c.width = W; c.height = H;
+    var ctx = c.getContext('2d'); ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle='#222228'; ctx.lineWidth=1;
+    for (var i=1;i<(opts.cols||8);i++){var x=W/(opts.cols||8)*i;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for (var j=1;j<(opts.rows||3);j++){var y=H/(opts.rows||3)*j;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+    if (!series || series.length<2) return;
+    // Сглаживание волн: скользящее среднее гасит пилу от единичных тиков,
+    // traceSmooth рисует кривую Безье вместо ломаных отрезков.
+    series = smoothSeries(series, 2);
+    var maxV = opts.maxV || Math.max.apply(null, series.concat([10]))*1.12;
+    var minV = opts.minV || 0;
+    // Точки считаем один раз и клипуем внутри канваса: раньше значения выше
+    // maxV (например мощность платы GPU > 220 Вт) уходили за верхнюю границу
+    // и график «выходил» из окна графика.
+    var span=(maxV-minV)||1, pts=[];
+    for (var s=0;s<series.length;s++) {
+      var px=(s/(series.length-1))*W;
+      var py=H-((series[s]-minV)/span)*(H-10)-5;
+      if(py<1)py=1; else if(py>H-1)py=H-1;
+      pts.push([px,py]);
+    }
+    ctx.beginPath();
+    traceSmooth(ctx, pts);
+    ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();
+    var grad=ctx.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0,color+'66'); grad.addColorStop(1,color+'00');
+    ctx.fillStyle=grad; ctx.fill();
+    ctx.beginPath();
+    traceSmooth(ctx, pts);
+    ctx.save(); ctx.shadowColor=color; ctx.shadowBlur=10;
+    ctx.strokeStyle=color; ctx.lineWidth=1.8; ctx.stroke(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ====== ГЛАВНЫЕ ЭКРАНЫ ======
+  function renderMain() {
+    if (state.view==='gpu') renderGpu();
+    else if (state.view==='cpu') renderCpu();
+    else if (state.view==='energy') renderEnergy();
+    else if (state.view==='history') renderHistory();
+    else if (state.view==='components') renderComponents();
+    else if (state.view==='hw') renderHw();
+    else if (state.view==='settings') renderSettings();
+  }
+
+  // v1.8: метки источников GPU (сервис шлёт enum: nvml|adl2|pdh|igcl|estimate).
+  function gpuSourceLabel(s) {
+    if (s === 'nvml') return 'NVIDIA NVML';
+    if (s === 'adl2') return 'AMD ADL - плата';
+    if (s === 'pdh') return 'Intel PDH/DXGI';
+    if (s === 'igcl') return 'Intel IGCL';
+    if (s === 'estimate') return 'оценка (сенсор недоступен)';
+    return s || HW.gpu.source;
+  }
+  // Скорости сети: байты/с → «KB/s / MB/s».
+  function fmtBps(b) {
+    b = Math.max(0, Number(b) || 0);
+    if (b >= 1048576) return (b/1048576).toFixed(1).replace('.',',')+' MB/s';
+    if (b >= 1024) return Math.round(b/1024)+' KB/s';
+    return Math.round(b)+' B/s';
+  }
+
+  // applyGpuFields: чтение полей одного GpuReading из Snapshot в HW.gpu.
+  function applyGpuFields(g) {
+    var inv = state.hwInv || {};
+    var invGpus = inv.gpus || [];
+    var meta = invGpus[Math.min(state.gpuIdx, Math.max(0, invGpus.length-1))];
+    if (meta && meta.name) HW.gpu.name = meta.name;
+    HW.gpu.watts = (typeof g.board_w === 'number') ? Math.round(g.board_w*10)/10 : 0;
+    HW.gpu.load = (typeof g.load_pct === 'number') ? g.load_pct : null;
+    HW.gpu.temp = (typeof g.temp_c === 'number' && g.temp_c > 0) ? g.temp_c : null;
+    HW.gpu.coreFreq = (typeof g.core_mhz === 'number' && g.core_mhz > 0) ? g.core_mhz : null;
+    HW.gpu.memFreq = (typeof g.mem_mhz === 'number' && g.mem_mhz > 0) ? g.mem_mhz : null;
+    HW.gpu.volt = (typeof g.volt_v === 'number' && g.volt_v > 0) ? g.volt_v : null;
+    HW.gpu.fan = (typeof g.fan_rpm === 'number' && g.fan_rpm > 0) ? g.fan_rpm : null;
+    HW.gpu.engine3d = (typeof g.engines_3d === 'number') ? g.engines_3d : null;
+    HW.gpu.engineCopy = (typeof g.engines_copy === 'number') ? g.engines_copy : null;
+    HW.gpu.engineCompute = (typeof g.engines_compute === 'number') ? g.engines_compute : null;
+    HW.gpu.vramUsedGb = (typeof g.vram_used_gb === 'number') ? g.vram_used_gb : null;
+    HW.gpu.vramTotalGb = (typeof g.vram_total_gb === 'number' && g.vram_total_gb > 0) ? g.vram_total_gb : null;
+    HW.gpu.vramSharedUsedGb = (typeof g.vram_shared_used_gb === 'number') ? g.vram_shared_used_gb : null;
+    HW.gpu.vramSharedTotalGb = (typeof g.vram_shared_total_gb === 'number' && g.vram_shared_total_gb > 0) ? g.vram_shared_total_gb : null;
+    HW.gpu.sleeping = !!g.sleeping;
+    HW.gpu.source = gpuSourceLabel(g.source);
+  }
+
+  // v1.8: процент или «—» (датчик недоступен — null/undefined, никаких демо-чисел).
+  function pctOrDash(v) { return (typeof v === 'number' && isFinite(v)) ? Math.round(v)+'%' : '—'; }
+  function vramLabel(usedGb, totalGb) {
+    if (typeof totalGb !== 'number' || totalGb <= 0) return '—';
+    var u = (typeof usedGb === 'number') ? usedGb.toFixed(1) : '?';
+    return 'используется '+u+' / '+totalGb.toFixed(1)+' GB';
+  }
+
+  function renderGpu() {
+    var g=HW.gpu, rate=currentRate(), gpuAc=g.watts/normEff(settings.psuEff);
+    // v1.8: переключатель GPU 0/GPU 1 — все адаптеры из Snapshot.gpu.
+    var list = state.gpuList || [];
+    var switcher = list.length > 1 ? '<div class="sub-tabs">' +
+      list.map(function(_, i){
+        return '<div class="sub-tab'+(i===state.gpuIdx?' active':'')+'" data-gpu="'+i+'">GPU '+i+'</div>';
+      }).join('') + '</div>'
+      : '<div class="sub-tabs"><div class="sub-tab active">Обзор</div></div>';
+    var sleepNote = g.sleeping ? '<span style="color:var(--amber);font-weight:600"> · dGPU в спящем режиме (Optimus)</span>' : '';
+    $('main').innerHTML =
+      '<div class="main-header"><div class="main-title-row"><div class="main-title">GPU '+state.gpuIdx+'</div>' +
+      switcher+'</div><div class="device-name">'+g.name+sleepNote+'</div></div>' +
+      '<div class="chart-row-3">' +
+        '<div class="chart-box"><div class="chart-head"><span>3D</span><b id="g3dHead">'+pctOrDash(g.engine3d)+'</b></div><canvas class="chart-canvas" id="g3d"></canvas></div>' +
+        '<div class="chart-box"><div class="chart-head"><span>Copy</span><b id="gcopyHead">'+pctOrDash(g.engineCopy)+'</b></div><canvas class="chart-canvas" id="gcopy"></canvas></div>' +
+        '<div class="chart-box"><div class="chart-head"><span>Compute 0</span><b id="gcompHead">'+pctOrDash(g.engineCompute)+'</b></div><canvas class="chart-canvas" id="gcomp"></canvas></div>' +
+      '</div>' +
+      '<div class="chart-row-2">' +
+        '<div class="chart-box"><div class="chart-head"><span>Память GPU (выделенная)</span><b>'+vramLabel(g.vramUsedGb, g.vramTotalGb)+'</b></div><canvas class="chart-canvas tall" id="gvram1"></canvas></div>' +
+        '<div class="chart-box"><div class="chart-head"><span>Память GPU (общая / shared)</span><b>'+vramLabel(g.vramSharedUsedGb, g.vramSharedTotalGb)+'</b></div><canvas class="chart-canvas tall" id="gvram2"></canvas></div>' +
+      '</div>' +
+      '<div class="stats-grid">' +
+        '<div class="stat-cell"><div class="s-label">Загрузка</div><div class="s-val pink">'+(g.sleeping?'—':pctOrDash(g.load))+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Температура</div><div class="s-val">'+((typeof g.temp==='number'&&g.temp>0)?g.temp+' °C':'— °C')+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Вентилятор</div><div class="s-val">'+((typeof g.fan==='number'&&g.fan>0)?g.fan+' RPM':'—')+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Частота ядра</div><div class="s-val">'+((typeof g.coreFreq==='number'&&g.coreFreq>0)?g.coreFreq+' MHz':'—')+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Мощность платы</div><div class="s-val pink">'+g.watts+' W</div><div class="s-sub">≈ '+gpuAc.toFixed(0)+' Вт AC</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Стоимость GPU</div><div class="s-val green">'+(gpuAc/1000*rate).toFixed(2)+' ₽/ч</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Напряжение</div><div class="s-val">'+((typeof g.volt==='number'&&g.volt>0)?g.volt.toFixed(3).replace('.',',')+' V':'—')+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Частота памяти</div><div class="s-val">'+((typeof g.memFreq==='number'&&g.memFreq>0)?g.memFreq+' MHz':'—')+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Драйвер</div><div class="s-val" style="font-size:12px">'+g.driver+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">DirectX</div><div class="s-val">'+g.dx+'</div></div>' +
+      '</div>' +
+      '<div class="chart-row-2" style="margin-top:12px">' +
+        '<div class="chart-box"><div class="chart-head"><span>Мощность платы GPU, Вт</span><b>'+g.watts+' W</b></div><canvas class="chart-canvas tall" id="gpuWattChart"></canvas></div>' +
+        '<div class="chart-box"><div class="chart-head"><span>Источник</span><b>'+g.source+'</b></div>' +
+          '<div style="font-size:12px;color:var(--muted);padding:8px 2px;line-height:1.6">' +
+          'Загрузка: <b>'+(g.sleeping?'dGPU спит (Optimus)':pctOrDash(g.load))+'</b><br>' +
+          'Движки (PDH GPU Engine): <b>3D '+pctOrDash(g.engine3d)+' · Copy '+pctOrDash(g.engineCopy)+' · Compute '+pctOrDash(g.engineCompute)+'</b><br>' +
+          'Память (DXGI): <b>'+vramLabel(g.vramUsedGb, g.vramTotalGb)+'</b>' +
+          '</div></div>' +
+      '</div>';
+    // Клик по вкладке GPU i — переключение выбранного адаптера.
+    var tabs = document.querySelectorAll('#main .sub-tab[data-gpu]');
+    for (var ti=0; ti<tabs.length; ti++) {
+      tabs[ti].addEventListener('click', function() {
+        var idx = parseInt(this.getAttribute('data-gpu'), 10);
+        if (isFinite(idx) && idx !== state.gpuIdx) {
+          state.gpuIdx = idx;
+          state.selected = 'gpu'+idx; // v1.9: подсветить соответствующий пункт сайдбара
+          applyGpuSelection();
+          renderSidebar(); renderGpu();
+        }
+      });
+    }
+    drawGpuCharts();
+  }
+
+  // Перерасчёт HW.gpu из полного списка адаптеров по выбранному индексу.
+  function applyGpuSelection() {
+    var list = state.gpuList || [];
+    if (!list.length) return;
+    var g = list[Math.min(state.gpuIdx, list.length-1)] || list[0];
+    if (!g) return;
+    applyGpuFields(g);
+  }
+
+  function renderCpu() {
+    var c=HW.cpu, rate=currentRate(), cpuAc=c.watts/normEff(settings.psuEff);
+    // v1.8: графики ядер из реальных Snapshot.cpu.cores_pct (PDH Processor(i)),
+    // без синусоиды. Если счётчики ещё не пришли — одна карточка-заглушка.
+    var coresArr = c.cores || [];
+    var cores='';
+    for (var i=0;i<coresArr.length;i++) {
+      var l=Math.max(0,Math.min(100,Math.round(coresArr[i])));
+      cores += '<div class="chart-box"><div class="chart-head"><span>Ядро '+i+' · '+c.freq.toFixed(2).replace('.',',')+' GHz</span><b>'+l+'%</b></div><canvas class="chart-canvas core" id="core'+i+'"></canvas></div>';
+    }
+    if (!coresArr.length) {
+      cores = '<div class="chart-box" style="grid-column:1/-1"><div style="padding:14px;color:var(--muted);font-size:12px">Почасовые счётчики ядер появятся после первого снимка службы (PDH Processor(i)\% Processor Time).</div></div>';
+    }
+    $('main').innerHTML =
+      '<div class="main-header"><div class="main-title-row"><div class="main-title">CPU</div><div class="sub-tabs"><div class="sub-tab active">Обзор</div></div></div><div class="device-name">'+c.name+'</div></div>' +
+      '<div class="chart-row-4">'+cores+'</div>' +
+      '<div class="stats-grid">' +
+        '<div class="stat-cell"><div class="s-label">Загрузка</div><div class="s-val cyan">'+c.load+' %</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Частота</div><div class="s-val">'+c.freq.toFixed(2).replace('.',',')+' GHz</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Температура</div><div class="s-val">'+((typeof c.temp==='number'&&c.temp>0)?c.temp+' °C':'— °C')+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Мощность</div><div class="s-val cyan">'+c.watts+' W</div><div class="s-sub">≈ '+cpuAc.toFixed(0)+' Вт AC</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Стоимость CPU</div><div class="s-val green">'+(cpuAc/1000*rate).toFixed(2)+' ₽/ч</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Время работы ПК</div><div class="s-val" id="cpuUptime">'+(state.uptimeSec!=null?fmtUptime(state.uptimeSec):'—')+'</div><div class="s-sub">с момента последней перезагрузки</div></div>' +
+      '</div>';
+    // История по ядрам: state.coreHist — снимки cores_pct; нет точки — берём текущую загрузку.
+    for (var k=0;k<coresArr.length;k++) {
+      var arr=[];
+      for (var m=0;m<state.coreHist.length;m++) {
+        var row = state.coreHist[m];
+        arr.push(Math.max(0,Math.min(100, (typeof row[k]==='number') ? row[k] : c.load)));
+      }
+      if (arr.length<2) arr.push(Math.max(0,Math.min(100,coresArr[k])), Math.max(0,Math.min(100,coresArr[k])));
+      drawChart('core'+k, arr, '#38bdf8', {maxV:100,minV:0,cols:5,rows:2});
+    }
+  }
+
+  // ====== ЭНЕРГОУЧЁТ: ОДИН КАСТОМИЗИРУЕМЫЙ ГРАФИК + БЛОК ПСУ ======
+  function renderEnergy() {
+    var dc=totalDcW(), acSys=acSystemW(), loss=psuLossW(), ac=totalAcW(), rate=currentRate();
+    var psuLoadPct = (dc / settings.psuCapacity) * 100;
+
+    $('main').innerHTML =
+      '<div class="main-header"><div class="main-title-row"><div class="main-title">Энергоучёт</div></div>' +
+      '<div class="device-name">Баланс DC → AC · БП · Тариф '+rate.toFixed(2)+' ₽/кВт·ч</div></div>' +
+
+      '<div class="energy-hero">' +
+        '<div class="eh-card"><div class="eh-label">Сейчас из розетки</div>' +
+          '<div class="eh-watts"><span id="ehAcW">'+ac.toFixed(1)+'</span> Вт (AC)</div>' +
+          '<div class="eh-rub">= <span id="ehRubH">'+(ac/1000*rate).toFixed(2)+'</span> ₽/час</div>' +
+          '<div class="eh-sub">Системный блок: <b id="ehSysLine">'+dc.toFixed(1)+' Вт DC → '+acSys.toFixed(1)+' Вт AC</b><br>Мониторы+периферия: <b id="ehExtLine">'+extTotalW().toFixed(1)+'</b> Вт AC</div></div>' +
+        '<div class="eh-card"><div class="eh-label">Потери блока питания (нагрев)</div>' +
+          '<div class="eh-watts" style="color:var(--orange)"><span id="ehPsuLossW">'+loss.toFixed(1)+'</span> Вт</div>' +
+          '<div class="eh-rub">≈ <span id="ehPsuLossRub">'+(loss/1000*rate).toFixed(2)+'</span> ₽/час</div>' +
+          '<div class="eh-sub">При КПД '+Math.round(normEff(settings.psuEff)*100)+'% разница между DC и AC уходит в тепло БП.</div></div>' +
+        '<div class="eh-card"><div class="eh-label">Сегодня накоплено</div>' +
+          '<div class="eh-watts" style="color:var(--cyan)"><span id="ehTodayKwh">'+state.todayKwh.toFixed(3)+'</span> кВт·ч</div>' +
+          '<div class="eh-rub"><span id="ehTodayRub">'+todayRubNow(rate).toFixed(2)+'</span> ₽</div>' +
+          '<div class="eh-sub">Пред. день: <b id="ehPrevDay">'+(state.prevDayKwh>0?state.prevDayKwh.toFixed(2)+' кВт·ч · '+state.prevDayRub.toFixed(2)+' ₽':'—')+'</b><br>Месяц: <b id="ehPrevMonth">'+(state.monthKwh>0?state.monthKwh.toFixed(1)+' кВт·ч · '+state.monthRub.toFixed(2)+' ₽':'—')+'</b></div></div>' +
+      '</div>' +
+
+      // ОДИН широкий кастомизируемый график
+      '<div class="chart-box" style="padding:10px 12px 8px;">' +
+        '<div class="chart-head" style="margin-bottom:8px;">' +
+          '<div><b>Энергопотребление во времени</b> <span style="color:var(--muted);font-weight:400">(стек DC + потери БП + периферия, линия — всего из розетки AC)</span></div>' +
+          '<div class="chart-toolbar">' +
+            '<span class="chip active" data-series="cpu" style="color:#38bdf8">CPU</span>' +
+            '<span class="chip active" data-series="gpu" style="color:#f43f5e">GPU</span>' +
+            '<span class="chip active" data-series="other" style="color:#818cf8">Память+Диски</span>' +
+            '<span class="chip active" data-series="psuLoss" style="color:#fb923c">Потери БП</span>' +
+            '<span class="chip active" data-series="ext" style="color:#fbbf24">Периферия</span>' +
+            '<span class="chip active" data-series="ac" style="color:#4ade80">AC всего</span>' +
+            '<span style="width:8px"></span>' +
+            '<button class="range-btn" data-range="60">60 с</button>' +
+            '<button class="range-btn active" data-range="300">5 мин</button>' +
+            '<button class="range-btn" data-range="900">15 мин</button>' +
+            '<button class="range-btn" data-range="3600">1 ч</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="position:relative;">' +
+          '<canvas class="chart-canvas energy-big" id="energyMainChart"></canvas>' +
+          '<div class="chart-tooltip" id="energyTooltip"></div>' +
+        '</div>' +
+        '<div class="chart-foot"><span>Наведите курсор на график для расшифровки</span><span id="energyRangeLabel">окно: 5 мин</span></div>' +
+      '</div>' +
+
+      // БЛОК ПРО БЛОК ПИТАНИЯ
+      '<div class="psu-card">' +
+        '<div class="psu-head"><div class="psu-title">🔌 Блок питания (PSU)</div>' +
+          '<div class="psu-model" id="psuModelLabel">'+settings.psuModel+' · КПД '+Math.round(normEff(settings.psuEff)*100)+'% · макс. '+settings.psuCapacity+' Вт</div></div>' +
+        '<div class="psu-grid">' +
+          '<div class="psu-kpi"><div class="l">Нагрузка на БП (DC)</div><div class="v cyan" id="psuLoadVal">'+dc.toFixed(1)+' Вт ('+psuLoadPct.toFixed(1)+'%)</div><div class="s">из '+settings.psuCapacity+' Вт номинала</div></div>' +
+          '<div class="psu-kpi"><div class="l">Вход БП из розетки (AC)</div><div class="v amber" id="psuAcVal">'+acSys.toFixed(1)+' Вт</div><div class="s">DC ÷ КПД ('+Math.round(normEff(settings.psuEff)*100)+'%)</div></div>' +
+          '<div class="psu-kpi"><div class="l">Потери на нагрев БП</div><div class="v" style="color:var(--orange)" id="psuLossVal">'+loss.toFixed(1)+' Вт</div><div class="s" id="psuLossRubYear">≈ '+(loss/1000*rate).toFixed(2)+' ₽/ч · '+(loss/1000*rate*24*365).toFixed(0)+' ₽/год (24/7)</div></div>' +
+          '<div class="psu-kpi"><div class="l">Мониторы + периферия</div><div class="v" id="psuExtVal">'+extTotalW().toFixed(1)+' Вт</div><div class="s" id="psuExtSub">'+(settings.monitorsCount||0)+' монит. × '+settings.monitorW+' Вт + периферия (AC)</div></div>' +
+        '</div>' +
+        '<div class="psu-load-bar"><div class="psu-bar-dc" id="psuBarDc" style="width:'+Math.min(100,psuLoadPct)+'%"></div><div class="psu-bar-loss" id="psuBarLoss" style="width:'+Math.min(100,(loss/settings.psuCapacity)*100)+'%"></div></div>' +
+        '<div class="psu-legend"><span><i style="background:var(--cyan)"></i><span id="psuLegendDc">Полезная нагрузка DC ('+dc.toFixed(1)+' Вт)</span></span>' +
+          '<span><i style="background:var(--orange)"></i><span id="psuLegendLoss">Потери БП ('+loss.toFixed(1)+' Вт)</span></span>' +
+          '<span id="psuLegendPct">Оптимальная зона нагрузки БП: 30–70% (сейчас '+psuLoadPct.toFixed(0)+'%)</span></div>' +
+      '</div>' +
+
+      '<div class="section-label" style="margin-top:14px;"><span>Разбивка по оборудованию</span><span>Доля DC</span></div>' +
+      '<table class="argus-table"><thead><tr><th>Компонент</th><th>Источник</th><th class="num">DC, Вт</th><th class="num">AC с КПД, Вт</th><th class="num">₽/ч</th><th class="num">Доля</th></tr></thead><tbody id="energyTableBody"></tbody></table>';
+
+    bindEnergyControls();
+    updateEnergyTable();
+    drawEnergyMainChart();
+  }
+
+  function bindEnergyControls() {
+    var chips = document.querySelectorAll('.chip[data-series]');
+    for (var i=0;i<chips.length;i++) {
+      chips[i].addEventListener('click', function() {
+        var s = this.getAttribute('data-series');
+        state.seriesVisible[s] = !state.seriesVisible[s];
+        this.classList.toggle('active', state.seriesVisible[s]);
+        drawEnergyMainChart();
+      });
+    }
+    var rbtns = document.querySelectorAll('.range-btn');
+    for (var j=0;j<rbtns.length;j++) {
+      rbtns[j].addEventListener('click', function() {
+        state.energyRange = parseInt(this.getAttribute('data-range'),10);
+        for (var k=0;k<rbtns.length;k++) rbtns[k].classList.remove('active');
+        this.classList.add('active');
+        var lbl = $('energyRangeLabel');
+        if (lbl) lbl.textContent = 'окно: ' + this.textContent;
+        drawEnergyMainChart();
+      });
+    }
+    var canvas = $('energyMainChart');
+    if (canvas) {
+      canvas.addEventListener('mousemove', function(e) {
+        var rect = canvas.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        var arr = getEnergySamples();
+        if (arr.length < 2) return;
+        var idx = Math.max(0, Math.min(arr.length-1, Math.round((x / rect.width) * (arr.length-1))));
+        var p = arr[idx];
+        var tt = $('energyTooltip');
+        if (!tt) return;
+        var rate = currentRate();
+        tt.innerHTML =
+          '<div style="font-weight:700;margin-bottom:4px">'+new Date(p.t).toLocaleTimeString('ru-RU')+'</div>' +
+          '<div class="tt-row"><span>CPU</span><b>'+p.cpuW.toFixed(1)+' Вт</b></div>' +
+          '<div class="tt-row"><span>GPU</span><b>'+p.gpuW.toFixed(1)+' Вт</b></div>' +
+          '<div class="tt-row"><span>Память+Диски+Плата</span><b>'+p.otherDcW.toFixed(1)+' Вт</b></div>' +
+          '<div class="tt-row"><span>Потери БП</span><b>'+p.psuLossW.toFixed(1)+' Вт</b></div>' +
+          '<div class="tt-row"><span>Монитор/периферия</span><b>'+p.extW.toFixed(1)+' Вт</b></div>' +
+          '<div class="tt-row" style="border-top:1px solid #333;margin-top:4px;padding-top:4px"><span>Всего AC</span><b style="color:var(--amber)">'+p.acW.toFixed(1)+' Вт</b></div>' +
+          '<div class="tt-row"><span>Стоимость</span><b style="color:var(--green)">'+(p.acW/1000*rate).toFixed(2)+' ₽/ч</b></div>';
+        tt.style.display = 'block';
+        tt.style.left = Math.min(rect.width - 210, x + 12) + 'px';
+        tt.style.top = '10px';
+      });
+      canvas.addEventListener('mouseleave', function() {
+        var tt = $('energyTooltip'); if (tt) tt.style.display = 'none';
+      });
+    }
+  }
+
+  function getEnergySamples() {
+    var n = state.energyRange;
+    var arr = state.live.slice(-n);
+    if (arr.length >= 10) return arr;
+    // если истории ещё мало — генерируем 60 точек вокруг текущего значения
+    var out = [], now = Date.now();
+    var dc = totalDcW(), acSys = acSystemW(), loss = psuLossW(), ac = totalAcW();
+    var other = HW.ram.watts + allDisksW() + HW.eth.watts + settings.boardWatts;
+    for (var i=0;i<60;i++) {
+      var w = 0.94 + Math.sin(i/5)*0.04 + (i/60)*0.06;
+      out.push({
+        t: now - (60-i)*1000,
+        cpuW: HW.cpu.watts * w,
+        gpuW: HW.gpu.watts * w,
+        otherDcW: other * w,
+        psuLossW: (HW.cpu.watts*w + HW.gpu.watts*w + other*w) * (1/normEff(settings.psuEff) - 1),
+        extW: extTotalW(),
+        acW: (HW.cpu.watts*w + HW.gpu.watts*w + other*w)/normEff(settings.psuEff) + settings.extWatts
+      });
+    }
+    return out;
+  }
+
+  function drawEnergyMainChart() {
+    var c = $('energyMainChart'); if (!c) return;
+    var rect = c.getBoundingClientRect(); if (rect.width < 40) return;
+    var W = Math.floor(rect.width), H = Math.floor(rect.height);
+    c.width = W; c.height = H;
+    var ctx = c.getContext('2d'); ctx.clearRect(0,0,W,H);
+
+    var arr = getEnergySamples();
+    // downsample до ~180 точек для плавности
+    var step = Math.max(1, Math.floor(arr.length / 180));
+    var pts = [];
+    for (var i=0;i<arr.length;i+=step) pts.push(arr[i]);
+    if (pts[pts.length-1] !== arr[arr.length-1]) pts.push(arr[arr.length-1]);
+
+    var maxV = 350;
+    for (var m=0;m<pts.length;m++) if (pts[m].acW > maxV) maxV = pts[m].acW;
+    maxV *= 1.18;
+
+    // Сетка
+    ctx.strokeStyle = '#222228'; ctx.lineWidth = 1;
+    for (var gx=1;gx<8;gx++){var x=W/8*gx;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for (var gy=1;gy<4;gy++){var y=H/4*gy;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+    var X = function(idx){ return (idx/(pts.length-1))*W; };
+    var Y = function(v){ return H - (v/maxV)*(H-18) - 8; };
+
+    // Слои стека
+    // Неоновая палитра: полупрозрачные градиентные заливки + светящиеся контуры
+    var layers = [
+      { key:'cpu', val:function(p){return p.cpuW;}, color:'rgba(56,189,248,0.28)', stroke:'#38bdf8' },
+      { key:'gpu', val:function(p){return p.gpuW;}, color:'rgba(244,63,94,0.28)', stroke:'#f43f5e' },
+      { key:'other', val:function(p){return p.otherDcW;}, color:'rgba(129,140,248,0.26)', stroke:'#818cf8' },
+      { key:'psuLoss', val:function(p){return p.psuLossW;}, color:'rgba(251,146,60,0.30)', stroke:'#fb923c' },
+      { key:'ext', val:function(p){return p.extW;}, color:'rgba(251,191,36,0.20)', stroke:'#fbbf24' }
+    ];
+
+    var cum = new Array(pts.length).fill(0);
+    for (var l=0;l<layers.length;l++) {
+      var layer = layers[l];
+      if (!state.seriesVisible[layer.key]) continue;
+      ctx.beginPath();
+      for (var i2=0;i2<pts.length;i2++) {
+        var yPrev = Y(cum[i2]);
+        if (i2===0) ctx.moveTo(X(i2), yPrev); else ctx.lineTo(X(i2), yPrev);
+      }
+      for (var i3=pts.length-1;i3>=0;i3--) {
+        var val = layer.val(pts[i3]);
+        var yTop = Y(cum[i3] + val);
+        ctx.lineTo(X(i3), yTop);
+      }
+      ctx.closePath();
+      var lg = ctx.createLinearGradient(0, 0, 0, H);
+      lg.addColorStop(0, layer.color);
+      lg.addColorStop(1, layer.color.replace(/0?\.\d+\)$/, '0.06)'));
+      ctx.fillStyle = lg;
+      ctx.fill();
+
+      // контур сверху слоя
+      ctx.beginPath();
+      for (var i4=0;i4<pts.length;i4++) {
+        var yS = Y(cum[i4] + layer.val(pts[i4]));
+        if (i4===0) ctx.moveTo(X(i4), yS); else ctx.lineTo(X(i4), yS);
+      }
+      ctx.save(); ctx.shadowColor = layer.stroke; ctx.shadowBlur = 6;
+      ctx.strokeStyle = layer.stroke;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+
+      for (var i5=0;i5<pts.length;i5++) cum[i5] += layer.val(pts[i5]);
+    }
+
+    // Линия AC Total
+    if (state.seriesVisible.ac) {
+      ctx.beginPath();
+      for (var i6=0;i6<pts.length;i6++) {
+        var yAc = Y(pts[i6].acW);
+        if (i6===0) ctx.moveTo(X(i6), yAc); else ctx.lineTo(X(i6), yAc);
+      }
+      ctx.save(); ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 14;
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.4;
+      ctx.stroke(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Подписи шкалы Y
+    ctx.fillStyle = '#6b6b74'; ctx.font = '10px Segoe UI';
+    for (var s=0;s<=4;s++) {
+      var valS = Math.round(maxV/4*s);
+      ctx.fillText(valS + ' Вт', 6, H - 6 - (s/4)*(H-18));
+    }
+  }
+
+  function updateEnergyTable() {
+    var tb = $('energyTableBody'); if (!tb) return;
+    var dc = totalDcW(), rate = currentRate();
+    var rows = [
+      { name:'CPU · '+HW.cpu.name, src:srcCpuLabel(HW.cpu.source), w:HW.cpu.watts },
+      { name:'GPU 0 · '+HW.gpu.name, src:HW.gpu.source, w:HW.gpu.watts },
+      { name:'Память · '+HW.ram.name, src:HW.ram.type || 'модули ОЗУ', w:HW.ram.watts }
+    ];
+    for (var d=0;d<HW.disks.length;d++) rows.push({ name:HW.disks[d].title+' · '+HW.disks[d].name, src:HW.disks[d].type+' ('+HW.disks[d].load+'%)', w:diskW(HW.disks[d]) });
+    rows.push({ name:'Ethernet · '+HW.eth.name, src:'сеть', w:HW.eth.watts });
+    rows.push({ name:'Плата / VRM / вентиляторы', src:'модель', w:settings.boardWatts });
+    var html = '';
+    for (var r=0;r<rows.length;r++) {
+      var acRow = rows[r].w / normEff(settings.psuEff);
+      html += '<tr><td>'+rows[r].name+'</td><td style="color:var(--muted)">'+rows[r].src+'</td>' +
+        '<td class="num">'+rows[r].w.toFixed(1)+'</td><td class="num">'+acRow.toFixed(1)+'</td>' +
+        '<td class="num green">'+(acRow/1000*rate).toFixed(2)+'</td><td class="num">'+(rows[r].w/dc*100).toFixed(1)+'%</td></tr>';
+    }
+    var acSys = acSystemW(), loss = psuLossW(), acTotal = totalAcW();
+    html += '<tr class="total-row"><td>Итого системный блок (DC)</td><td style="color:var(--muted)">датчики + модель</td>' +
+      '<td class="num">'+dc.toFixed(1)+'</td><td class="num">'+acSys.toFixed(1)+'</td>' +
+      '<td class="num green">'+(acSys/1000*rate).toFixed(2)+'</td><td class="num">100%</td></tr>';
+    html += '<tr><td>Потери БП на преобразование (AC−DC)</td><td style="color:var(--muted)">нагрев БП</td>' +
+      '<td class="num">—</td><td class="num" style="color:var(--orange)">'+loss.toFixed(1)+'</td>' +
+      '<td class="num" style="color:var(--orange)">'+(loss/1000*rate).toFixed(2)+'</td><td class="num">—</td></tr>';
+    html += '<tr><td>Мониторы и периферия (AC)</td><td style="color:var(--muted)">'+(settings.monitorsCount||0)+'×'+settings.monitorW+' Вт + периферия</td>' +
+      '<td class="num">—</td><td class="num">'+extTotalW().toFixed(1)+'</td>' +
+      '<td class="num green">'+(extTotalW()/1000*rate).toFixed(2)+'</td><td class="num">—</td></tr>';
+    html += '<tr class="grand-row"><td>Всего из розетки (AC)</td><td style="color:var(--muted)">БП + периферия</td>' +
+      '<td class="num">—</td><td class="num amber">'+acTotal.toFixed(1)+'</td>' +
+      '<td class="num green">'+(acTotal/1000*rate).toFixed(2)+'</td><td class="num">—</td></tr>';
+    tb.innerHTML = html;
+  }
+
+  // Живое обновление hero-карточек и блока БП на каждом тике (иначе значения устаревают)
+  function updateEnergyLive() {
+    var dc=totalDcW(), acSys=acSystemW(), loss=psuLossW(), ac=totalAcW(), rate=currentRate();
+    var pct=(dc/settings.psuCapacity)*100;
+    function set(id, txt){ var e=$(id); if(e) e.textContent=txt; }
+    set('ehAcW', ac.toFixed(1));
+    set('ehRubH', (ac/1000*rate).toFixed(2));
+    set('ehSysLine', dc.toFixed(1)+' Вт DC → '+acSys.toFixed(1)+' Вт AC');
+    set('ehExtLine', extTotalW().toFixed(1));
+    set('ehPsuLossW', loss.toFixed(1));
+    set('ehPsuLossRub', (loss/1000*rate).toFixed(2));
+    set('ehTodayKwh', state.todayKwh.toFixed(3));
+    set('ehTodayRub', todayRubNow(rate).toFixed(2));
+    set('ehPrevDay', state.prevDayKwh>0 ? state.prevDayKwh.toFixed(2)+' кВт·ч · '+state.prevDayRub.toFixed(2)+' ₽' : '—');
+    set('ehPrevMonth', state.monthKwh>0 ? state.monthKwh.toFixed(1)+' кВт·ч · '+state.monthRub.toFixed(2)+' ₽' : '—');
+    set('psuLoadVal', dc.toFixed(1)+' Вт ('+pct.toFixed(1)+'%)');
+    set('psuAcVal', acSys.toFixed(1)+' Вт');
+    set('psuLossVal', loss.toFixed(1)+' Вт');
+    set('psuLossRubYear', '≈ '+(loss/1000*rate).toFixed(2)+' ₽/ч · '+(loss/1000*rate*24*365).toFixed(0)+' ₽/год (24/7)');
+    set('psuExtVal', extTotalW().toFixed(1)+' Вт');
+    set('psuExtSub', (settings.monitorsCount||0)+' монит. × '+settings.monitorW+' Вт + периферия (AC)');
+    var b1=$('psuBarDc'); if(b1) b1.style.width=Math.min(100,pct)+'%';
+    var b2=$('psuBarLoss'); if(b2) b2.style.width=Math.min(100,(loss/settings.psuCapacity)*100)+'%';
+    set('psuLegendDc', 'Полезная нагрузка DC ('+dc.toFixed(1)+' Вт)');
+    set('psuLegendLoss', 'Потери БП ('+loss.toFixed(1)+' Вт)');
+    set('psuLegendPct', 'Оптимальная зона нагрузки БП: 30–70% (сейчас '+pct.toFixed(0)+'%)');
+  }
+
+  // ====== ИСТОРИЯ / КОМПОНЕНТЫ / НАСТРОЙКИ ======
+  function renderHistory() {
+    var rate = currentRate();
+    var h = state.hist || { days:[], months:[], years:[] };
+    function krw(kwh, rub) { return (kwh > 0) ? kwh.toFixed(2)+' кВт·ч · '+(rub||0).toFixed(2)+' ₽' : '—'; }
+    var prevDayKwh = state.prevDayKwh || 0;
+    var prevMonKwh = state.prevMonthKwh || 0;
+    var prevYearKwh = state.prevYearKwh || 0;
+    function table(title, list) {
+      if (!list || !list.length) {
+        return '<div class="chart-box" style="margin-top:12px;"><div class="chart-head"><span>'+title+'</span><b>—</b></div>' +
+          '<div style="padding:24px;text-align:center;color:var(--muted);font-size:13px">Нет закрытых периодов — данные появятся после накопления в SQLite</div></div>';
+      }
+      var rows = '';
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        rows += '<tr><td>'+r.key+'</td><td class="num">'+r.kwh.toFixed(3)+' кВт·ч</td><td class="num green">'+(r.rub||0).toFixed(2)+' ₽</td></tr>';
+      }
+      return '<div class="chart-box" style="margin-top:12px;"><div class="chart-head"><span>'+title+'</span><b>'+list.length+' запис.</b></div>' +
+        '<table class="argus-table"><thead><tr><th>Период</th><th class="num">Энергия</th><th class="num">Стоимость</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    }
+    $('main').innerHTML =
+      '<div class="main-header"><div class="main-title-row"><div class="main-title">История</div></div>' +
+      '<div class="device-name">Тариф '+rate.toFixed(2)+' ₽/кВт·ч · данные из SQLite через WS</div></div>' +
+      '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr);">' +
+        '<div class="stat-cell"><div class="s-label">Предыдущий день</div><div class="s-val cyan">'+krw(prevDayKwh, state.prevDayRub)+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Предыдущий месяц</div><div class="s-val cyan">'+krw(prevMonKwh, state.prevMonthRub)+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Предыдущий год</div><div class="s-val cyan">'+krw(prevYearKwh, state.prevYearRub)+'</div></div>' +
+      '</div>' +
+      '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-top:8px;">' +
+        '<div class="stat-cell"><div class="s-label">Сегодня</div><div class="s-val">'+krw(state.todayKwh, todayRubNow(rate))+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Текущий месяц</div><div class="s-val">'+krw(state.monthKwh, state.monthRub)+'</div></div>' +
+        '<div class="stat-cell"><div class="s-label">Текущий год</div><div class="s-val">'+krw(state.yearKwh, state.yearRub)+'</div></div>' +
+      '</div>' +
+      table('По дням', h.days) + table('По месяцам', h.months) + table('По годам', h.years);
+  }
+
+  function renderComponents() {
+    var rate = currentRate();
+    $('main').innerHTML =
+      '<div class="main-header"><div class="main-title-row"><div class="main-title">Компоненты и датчики</div></div><div class="device-name">WattLedger v' + (window.__WL_VERSION__ || '1.1') + '</div></div>' +
+      '<table class="argus-table"><thead><tr><th>Устройство</th><th>Интерфейс</th><th class="num">DC, Вт</th><th class="num">AC, Вт</th><th class="num">₽/ч</th></tr></thead><tbody>' +
+      '<tr><td>'+HW.cpu.name+'</td><td>'+srcCpuLabel(HW.cpu.source)+'</td><td class="num">'+HW.cpu.watts.toFixed(1)+'</td><td class="num">'+(HW.cpu.watts/normEff(settings.psuEff)).toFixed(1)+'</td><td class="num green">'+(HW.cpu.watts/normEff(settings.psuEff)/1000*rate).toFixed(2)+'</td></tr>' +
+      '<tr><td>'+HW.gpu.name+'</td><td>'+HW.gpu.source+'</td><td class="num">'+HW.gpu.watts.toFixed(1)+'</td><td class="num">'+(HW.gpu.watts/normEff(settings.psuEff)).toFixed(1)+'</td><td class="num green">'+(HW.gpu.watts/normEff(settings.psuEff)/1000*rate).toFixed(2)+'</td></tr>' +
+      '<tr><td>'+HW.ram.name+'</td><td>'+(HW.ram.type || 'модули ОЗУ')+'</td><td class="num">'+HW.ram.watts.toFixed(1)+'</td><td class="num">'+(HW.ram.watts/normEff(settings.psuEff)).toFixed(1)+'</td><td class="num green">'+(HW.ram.watts/normEff(settings.psuEff)/1000*rate).toFixed(2)+'</td></tr>' +
+      '<tr><td>Блок питания</td><td>'+settings.psuModel+' (КПД '+Math.round(normEff(settings.psuEff)*100)+'%)</td><td class="num">—</td><td class="num">'+acSystemW().toFixed(1)+'</td><td class="num green">'+(acSystemW()/1000*rate).toFixed(2)+'</td></tr>' +
+      '<tr><td>Потери БП</td><td>нагрев</td><td class="num">—</td><td class="num" style="color:var(--orange)">'+psuLossW().toFixed(1)+'</td><td class="num" style="color:var(--orange)">'+(psuLossW()/1000*rate).toFixed(2)+'</td></tr>' +
+      '<tr><td>Монитор и периферия</td><td>вне датчиков ПК</td><td class="num">—</td><td class="num">'+settings.extWatts.toFixed(1)+'</td><td class="num green">'+(settings.extWatts/1000*rate).toFixed(2)+'</td></tr>' +
+      '</tbody></table>';
+  }
+
+  // ====== ОБОРУДОВАНИЕ (v1.6): источники probe + инвентарь ======
+  function hwEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function hwDash(v) { return (v === 0 || v === '' || v == null) ? '—' : hwEsc(v); }
+
+  // Секция-таблица: заголовок, счётчик справа, строки. Пусто — «нет данных».
+  function hwSec(title, head, rows) {
+    var cols = (head.match(/<th/g) || []).length;
+    var t = '<div class="chart-box"><div class="chart-head"><span>'+title+'</span><b>'+rows.length+'</b></div>' +
+      '<table class="argus-table"><thead><tr>'+head+'</tr></thead><tbody>';
+    if (!rows.length) t += '<tr><td colspan="'+cols+'" style="color:var(--muted)">нет данных</td></tr>';
+    t += rows.join('') + '</tbody></table></div>';
+    return t;
+  }
+  function hwStatusCell(s) {
+    if (s.status === 'ok') return '<span class="dot-green"></span> ok';
+    if (s.status === 'skipped') return '<span style="color:var(--muted)">пропуск</span>';
+    if (s.status === 'needs_admin') return '<span class="dot-amber"></span> нужны права';
+    return '<span class="dot-amber"></span> '+hwEsc(s.status);
+  }
+  // v1.8: вендор CPU/GPU — «other» из WMI заменяем на человека-читаемый по модели/PCI ID.
+  function cpuVendor(cpu) {
+    var v = String(cpu.vendor || '');
+    if (v && v !== 'other' && v !== 'unknown') return v;
+    var n = String(cpu.name || '');
+    if (/AMD|Ryzen|EPYC|Threadripper|FX-/i.test(n)) return 'AMD';
+    if (/Intel|Celeron|Pentium|Xeon/i.test(n)) return 'Intel';
+    return (v && v !== 'other') ? v : '—';
+  }
+  function gpuVendor(g) {
+    var v = String(g.vendor || '');
+    if (v && v !== 'other' && v !== 'unknown') return v;
+    var p = String(g.pci_id || '').toUpperCase();
+    if (p.indexOf('VEN_10DE') >= 0) return 'NVIDIA';
+    if (p.indexOf('VEN_1002') >= 0) return 'AMD';
+    if (p.indexOf('VEN_8086') >= 0) return 'Intel';
+    return (v && v !== 'other') ? v : '—';
+  }
+  // Объём диска: 931,5 GB / 1,0 TB — один знак после запятой.
+  function fmtSizeGb(v) {
+    v = Number(v);
+    if (!isFinite(v) || v <= 0) return '—';
+    if (v >= 1024) return (v / 1024).toFixed(1).replace('.', ',')+' TB';
+    return (Math.round(v * 10) / 10).toFixed(1).replace('.', ',')+' GB';
+  }
+
+  function renderHw() {
+    var inv = state.hwInv, srcs = state.hwSources || [];
+    var ts = state.hwTs ? new Date(state.hwTs * 1000).toLocaleTimeString('ru-RU') : 'ещё не было';
+    // v1.8: компактная колонка до 1500px, карточки в 2 колонки (адаптивно 1).
+    var h = '<div class="hw-wrap"><div class="main-header"><div class="main-title-row"><div class="main-title">Оборудование</div></div>' +
+      '<div class="device-name">автообнаружение · последний probe: '+hwEsc(ts)+'</div></div>';
+
+    // Источники данных: статус и причина для каждого.
+    var srcRows = srcs.map(function(s) {
+      return '<tr><td>'+hwEsc(s.label)+' <span style="color:var(--muted)">('+hwEsc(s.id)+')</span></td>' +
+        '<td>'+hwStatusCell(s)+'</td><td>'+(hwEsc(s.reason) || '—')+'</td></tr>';
+    });
+    h += hwSec('Источники данных', '<th>Источник</th><th>Статус</th><th>Причина</th>', srcRows);
+
+    if (!inv) {
+      h += '<div class="chart-box" style="margin-top:12px"><div style="padding:10px;color:var(--muted);font-size:12px">' +
+        'Инвентарь появится после первого hardware probe службы (cmd hw_inventory или Snapshot).</div></div></div>';
+      $('main').innerHTML = h;
+      return;
+    }
+
+    var cpu = inv.cpu || {};
+    h += '<div class="chart-row-2" style="margin-top:12px">' +
+      hwSec('Процессор', '<th>Модель</th><th>Вендор</th><th class="num">Ядра</th><th class="num">Макс. МГц</th>',
+        cpu.name ? ['<tr><td>'+hwEsc(cpu.name)+'</td><td>'+hwEsc(cpuVendor(cpu))+'</td><td class="num">'+hwDash(cpu.cores)+'</td><td class="num">'+hwDash(cpu.max_mhz)+'</td></tr>'] : []) +
+      hwSec('Видеоадаптеры', '<th>Модель</th><th>Вендор</th><th>PCI ID</th><th class="num">Память</th>',
+        (inv.gpus || []).map(function(g) {
+          return '<tr><td>'+hwDash(g.name)+'</td><td>'+hwEsc(gpuVendor(g))+'</td><td>'+hwDash(g.pci_id)+'</td><td class="num">'+(typeof g.adapter_ram_gb === 'number' && g.adapter_ram_gb > 0 ? Math.round(g.adapter_ram_gb)+' GB' : '—')+'</td></tr>';
+        })) +
+      '</div>';
+
+    h += '<div class="chart-row-2" style="margin-top:12px">' +
+      hwSec('Планки ОЗУ', '<th>Слот</th><th>Производитель</th><th>Парт-номер</th><th class="num">ГБ</th><th class="num">МГц</th><th>Тип</th>',
+        (inv.ram_modules || []).map(function(m) {
+          return '<tr><td>'+hwDash(m.slot)+'</td><td>'+hwDash(m.manufacturer)+'</td><td>'+hwDash(m.part_number)+'</td><td class="num">'+(typeof m.capacity_gb === 'number' && m.capacity_gb > 0 ? Math.round(m.capacity_gb) : '—')+'</td><td class="num">'+hwDash(m.speed_mhz)+'</td><td>'+hwDash(m.memory_type)+'</td></tr>';
+        })) +
+      hwSec('Диски', '<th>Модель</th><th>Интерфейс</th><th>Тип</th><th class="num">Объём</th><th>SMART</th>',
+        (inv.disks || []).map(function(d) {
+          return '<tr><td>'+hwDash(d.model)+'</td><td>'+hwDash(d.interface)+'</td><td>'+hwDash(d.media_type)+'</td><td class="num">'+fmtSizeGb(d.size_gb)+'</td><td>'+hwDash(d.smart)+'</td></tr>';
+        })) +
+      '</div>';
+
+    // Сеть: физические адаптеры — таблица; виртуальные — сворачиваемый список.
+    var nets = inv.nets || [];
+    var physNets = nets.filter(function(n){ return n.physical; });
+    var virtNets = nets.filter(function(n){ return !n.physical; });
+    function netRowHtml(n) {
+      return '<tr><td>'+hwDash(n.name)+'</td><td>'+hwDash(n.mac)+'</td><td class="num">'+hwDash(n.speed_mbps)+'</td><td>'+(n.connected ? 'подключено' : (n.physical ? 'отключено' : 'виртуальный'))+'</td></tr>';
+    }
+    var virtBox = '';
+    if (virtNets.length) {
+      virtBox = '<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--muted);font-size:12px;padding:4px 2px;user-select:none">Виртуальные адаптеры ('+virtNets.length+') — показать/скрыть</summary>' +
+        '<table class="argus-table"><thead><tr><th>Адаптер</th><th>MAC</th><th class="num">Линк, Мбит/с</th><th>Состояние</th></tr></thead><tbody>' +
+        virtNets.map(netRowHtml).join('') + '</tbody></table></details>';
+    }
+    h += '<div class="chart-row-2" style="margin-top:12px">' +
+      hwSec('Сеть (физические адаптеры)', '<th>Адаптер</th><th>MAC</th><th class="num">Линк, Мбит/с</th><th>Состояние</th>',
+        physNets.map(netRowHtml)) + virtBox +
+      hwSec('Мониторы', '<th>Производитель</th><th>Модель</th><th class="num">Год</th><th class="num">DPI</th><th>Активен</th>',
+        (inv.monitors || []).map(function(m) {
+          return '<tr><td>'+hwDash(m.manufacturer)+'</td><td>'+hwDash(m.model || m.name)+'</td><td class="num">'+hwDash(m.year)+'</td><td class="num">'+hwDash(m.dpi)+'</td><td>'+(m.active ? 'да' : 'нет')+'</td></tr>';
+        })) +
+      '</div>';
+
+    // Плата / BIOS / система / батарея — компактный список ключ-значение.
+    var kv = [];
+    var board = inv.board || {}, bios = inv.bios || {}, sys = inv.system || {}, bat = inv.battery || {};
+    kv.push(['Материнская плата', [board.manufacturer, board.product, board.version].filter(Boolean).join(' · ') || '—']);
+    kv.push(['BIOS', [bios.manufacturer, bios.version, bios.release_date].filter(Boolean).join(' · ') || '—']);
+    kv.push(['Система', [sys.manufacturer, sys.model, sys.pc_system_type === 2 ? 'ноутбук' : (sys.pc_system_type === 1 ? 'десктоп' : '')].filter(Boolean).join(' · ') || '—']);
+    kv.push(['Батарея', bat.present ? (bat.charge_pct + '% · ' + (bat.on_ac ? 'от сети' : 'от батареи')) : 'отсутствует']);
+    h += '<div class="chart-row-2" style="margin-top:12px">' +
+      '<div class="chart-box"><div class="chart-head"><span>Плата, BIOS, система</span><b></b></div>' +
+      '<table class="argus-table"><tbody>' +
+      kv.map(function(r) { return '<tr><td style="color:var(--muted);width:180px">'+r[0]+'</td><td>'+hwEsc(r[1])+'</td></tr>'; }).join('') +
+      '</tbody></table></div>' +
+      hwSec('Удалённые источники (LHM)', '<th>Источник</th><th>Железо</th><th>Сенсор</th><th class="num">Значение</th>',
+        (inv.remote || []).map(function(r) {
+          return '<tr><td>'+hwEsc(r.source)+'</td><td>'+hwDash(r.hardware)+'</td><td>'+hwDash(r.name)+' ('+hwDash(r.sensor_type)+')</td><td class="num">'+(typeof r.value === 'number' ? r.value.toFixed(1) : '—')+'</td></tr>';
+        })) +
+      '</div>';
+    h += '</div>'; // /hw-wrap
+    $('main').innerHTML = h;
+  }
+
+  function renderSettings() {
+    $('main').innerHTML =
+      '<div class="main-header"><div class="main-title-row"><div class="main-title">Параметры</div></div><div class="device-name">Тариф, БП, периферия</div></div>' +
+      '<div class="settings-grid">' +
+        '<div class="field-box"><label>Тариф, ₽ / кВт·ч</label><input type="number" id="setTariff" value="'+settings.tariff+'" step="0.01"></div>' +
+        '<div class="field-box"><label>Модель БП</label><input type="text" id="setPsuModel" value="'+settings.psuModel+'"></div>' +
+        '<div class="field-box"><label>Мощность БП, Вт</label><input type="number" id="setPsuCap" value="'+settings.psuCapacity+'" step="10"></div>' +
+        '<div class="field-box"><label>КПД БП (DC → AC)</label><select id="setEff">' +
+          '<option value="0.82"'+(settings.psuEff==0.82?' selected':'')+'>80+ White (~82%)</option>' +
+          '<option value="0.85"'+(settings.psuEff==0.85?' selected':'')+'>80+ Bronze (~85%)</option>' +
+          '<option value="0.90"'+(settings.psuEff==0.90?' selected':'')+'>80+ Gold (~90%)</option>' +
+          '<option value="0.92"'+(settings.psuEff==0.92?' selected':'')+'>80+ Platinum (~92%)</option>' +
+          '<option value="0.94"'+(settings.psuEff==0.94?' selected':'')+'>80+ Titanium (~94%)</option>' +
+        '</select></div>' +
+        '<div class="field-box"><label>Плата / VRM / вентиляторы (DC, Вт)</label><input type="number" id="setBoard" value="'+settings.boardWatts+'" step="1"></div>' +
+        '<div class="field-box"><label>Периферия (клавиатура, мышь, колонки, Вт)</label><input type="number" id="setExt" value="'+settings.extWatts+'" step="1"></div>' +
+        '<div class="field-box"><label>Число мониторов (0 = авто)</label><input type="number" id="setMonitors" value="'+(settings.monitorsCount || 0)+'" step="1" min="0" max="64"></div>' +
+        '<div class="field-box"><label>Вт на монитор</label><input type="number" id="setMonW" value="'+settings.monitorW+'" step="1"></div>' +
+        '<div class="field-box" style="grid-column:1/-1;"><label>WebSocket службы</label><input type="text" id="setWs" value="'+settings.wsUrl+'"></div>' +
+      '</div>' +
+      '<div style="margin-top:12px;display:flex;gap:8px;">' +
+        '<button class="pill-btn" id="btnSaveSettings">💾 Сохранить</button>' +
+        '<button class="pill-btn" id="btnReconnect">🔌 Переподключить WS</button>' +
+      '</div>';
+    $('btnSaveSettings').addEventListener('click', function() {
+      settings.tariff = parseFloat($('setTariff').value) || 5;
+      settings.psuModel = $('setPsuModel').value || 'БП';
+      settings.psuCapacity = parseFloat($('setPsuCap').value) || 750;
+      settings.psuEff = parseFloat($('setEff').value) || 0.9;
+      settings.boardWatts = parseFloat($('setBoard').value) || 35;
+      settings.extWatts = parseFloat($('setExt').value) || 45;
+      settings.monitorW = parseFloat($('setMonW').value) || 25;
+      settings.monitorsCount = parseInt($('setMonitors').value) || 0;
+      settings.wsUrl = $('setWs').value;
+      if (state.ws && state.ws.readyState === 1) state.ws.send(JSON.stringify({cmd:'set_config', settings: settingsToWire()}));
+      renderSidebar(); renderMain();
+    });
+    $('btnReconnect').addEventListener('click', connectWS);
+  }
+
+  function drawGpuCharts() {
+    var hist = state.live; if (hist.length < 2) return;
+    var g = HW.gpu;
+    // v1.8: движки — реальные PDH GPU Engine из точек live (null → 0, «—» в шапке).
+    drawChart('g3d', hist.map(function(p){return p.eng3d||0;}), '#f43f5e', {maxV:100,minV:0});
+    drawChart('gcopy', hist.map(function(p){return p.engCopy||0;}), '#f43f5e', {maxV:100,minV:0});
+    drawChart('gcomp', hist.map(function(p){return p.engComp||0;}), '#f43f5e', {maxV:100,minV:0});
+    // Память —used GB из DXGI/NVML; шкала — по всего памяти адаптера.
+    var vTotal = (typeof g.vramTotalGb==='number' && g.vramTotalGb>0) ? g.vramTotalGb : 16;
+    drawChart('gvram1', hist.map(function(p){return p.gvramUsed||0;}), '#f43f5e', {maxV:Math.ceil(vTotal*1.15),minV:0,rows:2});
+    var sTotal = (typeof g.vramSharedTotalGb==='number' && g.vramSharedTotalGb>0) ? g.vramSharedTotalGb : 16;
+    drawChart('gvram2', hist.map(function(p){return p.gvramShared||0;}), '#f43f5e', {maxV:Math.ceil(sTotal*1.15),minV:0,rows:2});
+    // Авто-масштаб по факту: мощность платы GPU под нагрузкой может превышать
+    // 220 Вт, фиксированная шкала обрезала бы пики у верхней границы окна.
+    var gw = hist.map(function(p){return p.gpuW;});
+    var gwMax = Math.max.apply(null, gw.concat([10]));
+    drawChart('gpuWattChart', gw, '#fbbf24', {maxV: Math.max(120, Math.ceil(gwMax*1.18/10)*10), minV:0});
+  }
+
+  function updateLiveNumbers() {
+    var rate = currentRate(), dc = totalDcW(), acSys = acSystemW(), loss = psuLossW(), ac = totalAcW();
+
+    if ($('ehAcW')) $('ehAcW').textContent = ac.toFixed(1);
+    if ($('ehRubH')) $('ehRubH').textContent = (ac/1000*rate).toFixed(2);
+    if ($('ehPsuLossW')) $('ehPsuLossW').textContent = loss.toFixed(1);
+    if ($('ehPsuLossRub')) $('ehPsuLossRub').textContent = (loss/1000*rate).toFixed(2);
+    if ($('ehTodayKwh')) $('ehTodayKwh').textContent = state.todayKwh.toFixed(3);
+    if ($('ehTodayRub')) $('ehTodayRub').textContent = todayRubNow(rate).toFixed(2);
+    if ($('ehPrevDay')) $('ehPrevDay').textContent = state.prevDayKwh>0 ? state.prevDayKwh.toFixed(2)+' кВт·ч · '+state.prevDayRub.toFixed(2)+' ₽' : '—';
+    if ($('ehPrevMonth')) $('ehPrevMonth').textContent = state.monthKwh>0 ? state.monthKwh.toFixed(1)+' кВт·ч · '+state.monthRub.toFixed(2)+' ₽' : '—';
+
+    if ($('psuLoadVal')) $('psuLoadVal').textContent = dc.toFixed(1)+' Вт ('+((dc/settings.psuCapacity)*100).toFixed(1)+'%)';
+    if ($('psuAcVal')) $('psuAcVal').textContent = acSys.toFixed(1)+' Вт';
+    if ($('psuLossVal')) $('psuLossVal').textContent = loss.toFixed(1)+' Вт';
+    if ($('psuLossRub')) $('psuLossRub').textContent = '≈ '+(loss/1000*rate).toFixed(2)+' ₽/ч · '+(loss/1000*rate*24*365).toFixed(0)+' ₽/год (24/7)';
+    if ($('psuExtVal')) $('psuExtVal').textContent = settings.extWatts.toFixed(1)+' Вт';
+    if ($('psuBarDc')) $('psuBarDc').style.width = Math.min(100, (dc/settings.psuCapacity)*100)+'%';
+    if ($('psuBarLoss')) $('psuBarLoss').style.width = Math.min(100, (loss/settings.psuCapacity)*100)+'%';
+    if ($('psuModelLabel')) $('psuModelLabel').textContent = settings.psuModel+' · КПД '+Math.round(normEff(settings.psuEff)*100)+'% · макс. '+settings.psuCapacity+' Вт';
+
+    // Виджет
+    if ($('dwAc')) {
+      $('dwAc').textContent = ac.toFixed(0);
+      $('dwRubH').textContent = (ac/1000*rate).toFixed(2);
+      $('dwTariff').textContent = rate.toFixed(2);
+      $('dwBreakdown').textContent = 'БП: '+acSys.toFixed(0)+' Вт · Потери БП: '+loss.toFixed(0)+' Вт · Периферия: '+settings.extWatts+' Вт';
+      $('dwTodayKwh').textContent = state.todayKwh.toFixed(3);
+      $('dwTodayRub').textContent = todayRubNow(rate).toFixed(2);
+      if ($('dwCost')) $('dwCost').innerHTML = todayRubNow(rate).toFixed(2)+' <small>₽</small>';
+      if ($('dwPrevDay')) $('dwPrevDay').textContent = state.prevDayKwh>0 ? state.prevDayKwh.toFixed(2)+' кВт·ч · '+state.prevDayRub.toFixed(2)+' ₽' : 'нет данных';
+      if ($('dwMonth')) $('dwMonth').textContent = state.monthKwh>0 ? state.monthKwh.toFixed(1)+' кВт·ч · '+state.monthRub.toFixed(2)+' ₽' : 'нет данных';
+      if ($('dwYear')) $('dwYear').textContent = state.yearKwh>0 ? state.yearKwh.toFixed(1)+' кВт·ч · '+state.yearRub.toFixed(2)+' ₽' : 'нет данных';
+    }
+
+    // Мини-спарклайн виджета
+    var c = $('dwSpark');
+    if (c) {
+      var ctx=c.getContext('2d'), W=c.width, H=c.height; ctx.clearRect(0,0,W,H);
+      var vals = state.live.slice(-30).map(function(p){return p.acW;});
+      if (vals.length>1) {
+        var maxV = Math.max.apply(null, vals.concat([100]))*1.15;
+        ctx.beginPath();
+        for (var v=0;v<vals.length;v++) {
+          var x=(v/(vals.length-1))*W, y=H-(vals[v]/maxV)*(H-6)-3;
+          if(v===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+        }
+        ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();
+        var g=ctx.createLinearGradient(0,0,0,H);
+        g.addColorStop(0,'rgba(251,191,36,0.45)'); g.addColorStop(1,'rgba(251,191,36,0)');
+        ctx.fillStyle=g; ctx.fill();
+        ctx.beginPath();
+        for (var v2=0;v2<vals.length;v2++) {
+          var x2=(v2/(vals.length-1))*W, y2=H-(vals[v2]/maxV)*(H-6)-3;
+          if(v2===0)ctx.moveTo(x2,y2);else ctx.lineTo(x2,y2);
+        }
+        ctx.save(); ctx.shadowColor='#fbbf24'; ctx.shadowBlur=10;
+        ctx.strokeStyle='#fbbf24'; ctx.lineWidth=1.8; ctx.stroke(); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    updateSidebarTexts();
+    if (state.view === 'energy') {
+      updateEnergyTable();
+      updateEnergyLive();
+      drawEnergyMainChart();
+    }
+    if (state.view === 'gpu') { renderGpu(); drawGpuCharts(); }
+    if (state.view === 'cpu') { renderCpu(); }
+    // Таблица «Компоненты и датчики» без этой строки замерала на значениях
+    // момента открытия: tick() перерисовывал только energy/gpu/cpu.
+    if (state.view === 'components') renderComponents();
+  }
+
+  function tick() {
+    var now = performance.now();
+    var dt = (now - state.lastTick)/1000;
+    if (dt <= 0 || dt > 10) dt = 1;
+    state.lastTick = now;
+
+    if (!state.wsConnected) {
+      HW.cpu.watts = Math.round(Math.max(55, Math.min(125, 95+(Math.random()-0.5)*10)));
+      HW.cpu.freq = +(4.43+(Math.random()-0.5)*0.1).toFixed(2);
+      HW.cpu.load = Math.round(Math.max(25, Math.min(95, 61+(Math.random()-0.5)*10)));
+      HW.gpu.watts = Math.round(Math.max(75, Math.min(155, 128+(Math.random()-0.5)*10)));
+      HW.gpu.temp = Math.round(52+(Math.random()-0.5)*3);
+      HW.gpu.load = Math.round(Math.max(60, Math.min(98, 91+(Math.random()-0.5)*5)));
+    }
+
+    var dc = totalDcW(), acSys = acSystemW(), loss = psuLossW(), ac = totalAcW();
+    // Прирост «сегодня» на клиенте — только в демо-режиме; с WS источник истины — сервер.
+    if (!state.wsConnected) state.todayKwh += (ac * dt) / 3600000;
+    if (state.uptimeSec != null) state.uptimeSec += dt;
+    var upTxt = state.uptimeSec != null ? fmtUptime(state.uptimeSec) : '—';
+    var u = $('uptimeStat'); if (u) u.textContent = 'Время работы ПК: ' + upTxt;
+    var cu = $('cpuUptime'); if (cu) cu.textContent = upTxt;
+    var chip = $('sysUptime'); if (chip) chip.textContent = upTxt;
+    var dwu = $('dwUptime');
+    if (dwu) { dwu.textContent = '⏱ ' + upTxt; dwu.title = 'Время работы ПК с момента перезагрузки: ' + upTxt; }
+    var dwc = $('dwClock');
+    if (dwc) { var nd = new Date(); dwc.textContent = pad2(nd.getHours())+':'+pad2(nd.getMinutes())+':'+pad2(nd.getSeconds()); }
+
+    var otherDc = HW.ram.watts + allDisksW() + HW.eth.watts + settings.boardWatts;
+    state.live.push({
+      t: now, cpuW: HW.cpu.watts, gpuW: HW.gpu.watts, otherDcW: otherDc,
+      psuLossW: loss, extW: extTotalW(), acW: ac,
+      ramLoad: HW.ram.loadPct, ramW: HW.ram.watts,
+      // v1.8: живые ряды для графиков GPU/дисков/сети (null → 0; «—» остаётся в заголовках).
+      eng3d: (typeof HW.gpu.engine3d === 'number') ? HW.gpu.engine3d : null,
+      engCopy: (typeof HW.gpu.engineCopy === 'number') ? HW.gpu.engineCopy : null,
+      engComp: (typeof HW.gpu.engineCompute === 'number') ? HW.gpu.engineCompute : null,
+      gvramUsed: HW.gpu.vramUsedGb || 0,
+      gvramShared: HW.gpu.vramSharedUsedGb || 0,
+      diskIo: HW.disks.map(function(dd){ return { r: dd.readBps||0, w: dd.writeBps||0 }; }),
+      ethIo: { rx: HW.eth.rx||0, tx: HW.eth.tx||0 },
+      // v1.9: мощность каждого адаптера — спарклайны GPU в сайдбаре.
+      gpuWs: (state.gpuList||[]).map(function(gg){ return (typeof gg.board_w==='number')?gg.board_w:0; })
+    });
+    if (state.live.length > 3600) state.live.shift();
+
+    updateLiveNumbers();
+    drawMiniSparks();
+  }
+
+  function connectWS() {
+    var url = settings.wsUrl;
+    if (!url) return;
+    try {
+      var ws = new WebSocket(url);
+      ws.onopen = function() {
+        state.ws = ws; state.wsConnected = true;
+        if ($('wsStatus')) $('wsStatus').innerHTML = '<span class="dot-green"></span> служба подключена (WS)';
+        if ($('srcBadge')) $('srcBadge').textContent = 'источник: служба WattLedger (WS)';
+        ws.send(JSON.stringify({cmd:'history'}));
+        ws.send(JSON.stringify({cmd:'get_config'}));
+        ws.send(JSON.stringify({cmd:'totals'}));
+        ws.send(JSON.stringify({cmd:'history_list'}));
+      };
+      ws.onmessage = function(ev) {
+        try {
+          var d = JSON.parse(ev.data);
+          if (d.cpu) {
+            if (typeof d.cpu.package_w === 'number') HW.cpu.watts = Math.round(d.cpu.package_w);
+            if (typeof d.cpu.load_pct === 'number') HW.cpu.load = Math.round(d.cpu.load_pct);
+            if (typeof d.cpu.freq_ghz === 'number') HW.cpu.freq = d.cpu.freq_ghz;
+            if (typeof d.cpu.temp_c === 'number') HW.cpu.temp = (d.cpu.temp_c > 0) ? d.cpu.temp_c : null;
+            if (d.cpu.source) HW.cpu.source = d.cpu.source;
+            // v1.8: загрузка каждого логического ядра (PDH Processor(i)) + история для графиков.
+            if (Array.isArray(d.cpu.cores_pct)) {
+              HW.cpu.cores = d.cpu.cores_pct;
+              state.coreHist.push(d.cpu.cores_pct.slice());
+              if (state.coreHist.length > 180) state.coreHist.shift();
+            }
+          }
+          // v1.8: все видеоадаптеры из Snapshot.gpu + переключатель GPU 0/GPU 1.
+          if (Array.isArray(d.gpu) && d.gpu.length) {
+            var gpuPrevN = state.gpuList.length;
+            state.gpuList = d.gpu;
+            if (state.gpuIdx >= d.gpu.length) state.gpuIdx = 0;
+            // v1.9: число адаптеров изменилось → перерисовать сайдбар (пункт на GPU).
+            if (d.gpu.length !== gpuPrevN) renderSidebar();
+            applyGpuSelection();
+          }
+          // v1.8: живая телеметрия дисков (PDH PhysicalDisk) — подгрузка по номеру PhysicalDisk.
+          if (Array.isArray(d.disks) && d.disks.length) {
+            if (!HW.disks.length) {
+              // Инвентарь ещё не пришёл — собираем минимальный список из телеметрии.
+              var nd0 = [];
+              for (var z=0; z<d.disks.length; z++) {
+                var t0 = d.disks[z];
+                nd0.push({ id:'d'+z, title:'Диск '+(t0.id||z), name:t0.model || ('Диск '+(t0.id||z)),
+                  number:(typeof t0.id==='number'?t0.id:z), type:t0.kind || 'HDD/SSD',
+                  load:0, temp:null, readBps:0, writeBps:0, idle:0, active:0 });
+              }
+              HW.disks = nd0;
+              renderSidebar();
+            }
+            for (var z2=0; z2<d.disks.length; z2++) {
+              var dr = d.disks[z2], target = null;
+              for (var z3=0; z3<HW.disks.length; z3++) {
+                if (HW.disks[z3].number === dr.id) { target = HW.disks[z3]; break; }
+              }
+              if (!target) continue;
+              target.load = (typeof dr.load_pct === 'number') ? Math.round(dr.load_pct) : 0;
+              target.readBps = dr.read_bps || 0;
+              target.writeBps = dr.write_bps || 0;
+              target.temp = (typeof dr.temp_c === 'number' && dr.temp_c > 0) ? dr.temp_c : null;
+              if (typeof dr.watts === 'number') target.watts = dr.watts;
+            }
+          }
+          // v1.8: активный физический сетевой адаптер (PDH Network Interface).
+          if (d.nic && typeof d.nic === 'object') {
+            if (d.nic.name && d.nic.name !== HW.eth.name) { HW.eth.name = d.nic.name; renderSidebar(); }
+            HW.eth.rx = d.nic.rx_bps || 0;
+            HW.eth.tx = d.nic.tx_bps || 0;
+            HW.eth.active = !!d.nic.active;
+            if (typeof d.nic.watts === 'number') HW.eth.watts = d.nic.watts;
+          }
+          if (typeof d.psu_eff === 'number') settings.psuEff = normEff(d.psu_eff);
+          if (typeof d.ext_w === 'number') settings.extWatts = d.ext_w;
+          if (typeof d.board_w === 'number') settings.boardWatts = d.board_w;
+          if (typeof d.monitors_count === 'number') settings.monitorsCount = d.monitors_count;
+          if (typeof d.monitor_w_per_unit === 'number') settings.monitorW = d.monitor_w_per_unit;
+          if (typeof d.ram_w === 'number') HW.ram.watts = d.ram_w;
+          if (typeof d.ram_total_gb === 'number' && d.ram_total_gb > 0) {
+            HW.ram.totalGb = d.ram_total_gb; HW.ram.usedGb = d.ram_used_gb || 0; HW.ram.loadPct = d.ram_load_pct || 0;
+            HW.ram.used = HW.ram.usedGb.toFixed(1).replace('.',',')+' / '+HW.ram.totalGb.toFixed(1).replace('.',',')+' GB ('+Math.round(HW.ram.loadPct)+'%)';
+          }
+          // Серверные итоги: источник истины для «Сегодня накоплено» и карточек периодов.
+          // Приходят и в ежедневном Snapshot (day_kwh без type), и в ответе на cmd:'totals'.
+          if (typeof d.day_kwh === 'number') {
+            state.todayKwh = d.day_kwh;
+            if (typeof d.day_rub === 'number') state.todayRub = d.day_rub;
+            if (typeof d.kwh_total === 'number') state.kwhTotal = d.kwh_total;
+            if (typeof d.prev_day_kwh === 'number') { state.prevDayKwh = d.prev_day_kwh; state.prevDayRub = d.prev_day_rub || 0; }
+            if (typeof d.month_kwh === 'number') { state.monthKwh = d.month_kwh; state.monthRub = d.month_rub || 0; }
+            if (typeof d.year_kwh === 'number') { state.yearKwh = d.year_kwh; state.yearRub = d.year_rub || 0; }
+          }
+          // v1.8: uptime = время с момента загрузки (сбрасывается при перезагрузке).
+          if (typeof d.uptime_sec === 'number') state.uptimeSec = d.uptime_sec;
+          else if (typeof d.system_uptime_sec === 'number') state.uptimeSec = d.system_uptime_sec;
+          if (d.type === 'history_list') {
+            state.hist = { days: d.days || [], months: d.months || [], years: d.years || [] };
+            if (d.yesterday && d.yesterday.kwh) { state.prevDayKwh = d.yesterday.kwh; state.prevDayRub = d.yesterday.rub || 0; }
+            if (d.prev_month && d.prev_month.kwh) { state.prevMonthKwh = d.prev_month.kwh; state.prevMonthRub = d.prev_month.rub || 0; }
+            if (d.prev_year && d.prev_year.kwh) { state.prevYearKwh = d.prev_year.kwh; state.prevYearRub = d.prev_year.rub || 0; }
+            if (state.view === 'history') renderHistory();
+          }
+          // Сохранённые настройки из БД сервиса: заполняем форму и живые значения.
+          if (d.type === 'config' && d.settings) {
+            applyWireSettings(d.settings);
+            renderSidebar(); renderMain();
+          }
+          // v1.6: hardware probe из Snapshot / hw_inventory — экран «Оборудование».
+          if (Array.isArray(d.sources) || d.hardware || typeof d.hw_updated_ts === 'number') {
+            if (Array.isArray(d.sources)) state.hwSources = d.sources;
+            if (d.hardware) { state.hwInv = d.hardware; applyHwIdentity(d.hardware); }
+            if (typeof d.hw_updated_ts === 'number') state.hwTs = d.hw_updated_ts;
+            if (state.view === 'hw') renderHw();
+          }
+          // v1.7: версия службы → titlebar/statusbar/document.title.
+          if (typeof d.version === 'string' && d.version) applyVersion(d.version);
+        } catch(e) {}
+      };
+      ws.onclose = function() {
+        state.wsConnected = false; state.ws = null;
+        if ($('wsStatus')) $('wsStatus').innerHTML = '<span class="dot-amber"></span> демо-режим (служба не найдена)';
+        setTimeout(connectWS, 3000);
+      };
+      ws.onerror = function() { state.wsConnected = false; };
+    } catch(e) { state.wsConnected = false; setTimeout(connectWS, 3000); }
+  }
+
+  function syncToolbar() {
+    var btns = document.querySelectorAll('.toolbar-left .icon-btn');
+    for (var i=0;i<btns.length;i++) btns[i].classList.toggle('active', btns[i].getAttribute('data-view')===state.view);
+  }
+
+  // Надёжный канал до нативного кода: wry WebView2 предоставляет window.ipc,
+  // window.chrome.webview — запасной вариант. Без этого кнопки «немеют».
+  function send(msg) {
+    // 1) надёжный локальный маячок (не зависит от WebView2 host-объектов)
+    try {
+      var port = isWidgetMode ? 47655 : 47654;
+      var img = new Image();
+      img.src = 'http://127.0.0.1:' + port + '/c?m=' + encodeURIComponent(msg);
+      return;
+    } catch (e) {}
+    // 2) запасные каналы WebView2
+    try {
+      if (window.ipc && typeof window.ipc.postMessage === 'function') { window.ipc.postMessage(msg); return; }
+      if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') { window.chrome.webview.postMessage(msg); return; }
+    } catch (e) {}
+  }
+
+  function init() {
+    for (var i=0;i<60;i++) {
+      var ac = 360+(Math.random()-0.5)*15;
+      var cpu = 95+(Math.random()-0.5)*8;
+      var gpu = 128+(Math.random()-0.5)*10;
+      var other = 55;
+      var dc = cpu+gpu+other;
+      state.live.push({
+        t: performance.now()-i*1000,
+        cpuW: cpu, gpuW: gpu, otherDcW: other,
+        psuLossW: dc*(1/normEff(settings.psuEff) - 1),
+        extW: settings.extWatts, acW: ac
+      });
+    }
+
+    if (!isWidgetMode) {
+      var tbtns = document.querySelectorAll('.toolbar-left .icon-btn');
+      for (var j=0;j<tbtns.length;j++) {
+        tbtns[j].addEventListener('click', function() {
+          state.view = this.getAttribute('data-view');
+          // v1.9: вкладка GPU подсвечивает пункт сайдбара выбранного адаптера.
+          state.selected = (state.view==='energy') ? 'energy'
+            : (state.view==='gpu') ? ('gpu'+state.gpuIdx) : state.view;
+          syncToolbar(); renderSidebar(); renderMain();
+        });
+      }
+      $('btnToggleWidget').addEventListener('click', function() {
+        send('show_widget');
+      });
+      $('btnWidgetTop').addEventListener('click', function() {
+        send('show_widget');
+      });
+      $('btnSnapshot').addEventListener('click', function() { tick(); });
+      $('wcMin').addEventListener('click', function() { send('min-main'); });
+      $('wcMax').addEventListener('click', function() { send('max-main'); });
+      $('wcClose').addEventListener('click', function() { send('hide-main'); });
+
+      renderSidebar(); renderMain();
+    } else {
+      var widgetPinned = false;
+      // Закреплённость, восстановленная нативным кодом при старте (widget_pin.txt):
+      // передаётся через URL (mode=widget&pinned=1), чтобы кнопка-пин и рамка
+      // сразу соответствовали состоянию «как до перезагрузки».
+      if (location.search.indexOf('pinned=1') !== -1) {
+        widgetPinned = true;
+        var dw0 = $('desktopWidget'), btn0 = $('dwPin');
+        if (dw0) dw0.classList.add('pinned');
+        if (btn0) btn0.classList.add('pinned');
+      }
+      $('dwPin').addEventListener('click', function() {
+        widgetPinned = !widgetPinned;
+        var dw = $('desktopWidget'), btn = $('dwPin');
+        if (widgetPinned) {
+          dw.classList.add('pinned'); btn.classList.add('pinned');
+          send('pin-widget');
+        } else {
+          dw.classList.remove('pinned'); btn.classList.remove('pinned');
+          send('unpin-widget');
+        }
+      });
+      $('dwHide').addEventListener('click', function() {
+        // визуальное закрытие даже если IPC не сработает
+        document.body.classList.add('widget-hidden');
+        send('hide-widget');
+      });
+      // Синхронизация с реальным Win32-состоянием окна: если нативный код
+      // скрыл/показал окно (трей, watchdog), CSS-класс widget-hidden должен
+      // соответствовать, иначе виджет «исчезает» при показе из трея.
+      function syncVisibility() {
+        try {
+          fetch('http://127.0.0.1:47655/c?m=state', {cache:'no-store'})
+            .then(function(r){ return r.text(); })
+            .then(function(t){
+              if (t.indexOf('vis') >= 0) document.body.classList.remove('widget-hidden');
+              else document.body.classList.add('widget-hidden');
+            })
+            .catch(function(){});
+        } catch (e) {}
+      }
+      setInterval(syncVisibility, 800);
+      document.addEventListener('visibilitychange', syncVisibility);
+      syncVisibility();
+    }
+
+    // резервный обработчик закрытия виджета через делегирование,
+    // если прямая привязка кнопки по какой-то причине не сработала
+    document.addEventListener('click', function(ev) {
+      if (ev.target && ev.target.id === 'dwHide') document.body.classList.add('widget-hidden');
+    });
+
+    // heartbeat: сообщаем, доходит ли канал IPC вообще и какие объекты доступны
+    send('ping ipc=' + (typeof window.ipc) + ' chrome=' + ((window.chrome && window.chrome.webview) ? 'yes' : 'no'));
+
+    connectWS();
+    updateLiveNumbers();
+    setInterval(tick, 1000);
+    window.addEventListener('resize', function() {
+      if (state.view === 'energy') drawEnergyMainChart();
+      if (state.view === 'gpu') drawGpuCharts();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
