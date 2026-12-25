@@ -1,4 +1,4 @@
-# ⚡ WattLedger
+﻿# ⚡ WattLedger
 
 **Энергетический учёт ПК: кВт·ч, рубли, потери БП** — Windows 10/11 x64.
 
@@ -7,8 +7,8 @@ WattLedger измеряет энергопотребление компьюте�
 рубли за день, месяц и год. Накопление живёт в фоновой службе — закрыть окно можно,
 счётчики не сбросятся.
 
-📄 **Страница программы и скачивание:** https://krabovbereT.github.io/wattledger/
-🖥 **Скачать установщик:** [последний релиз](https://github.com/krabovbereT/wattledger/releases/latest)
+📄 **Страница программы и скачивание:** https://KrabovbereT.github.io/wattledger/
+🖥 **Скачать установщик:** [последний релиз](https://github.com/KrabovbereT/wattledger/releases/latest)
 
 ## Возможности
 
@@ -28,7 +28,7 @@ WattLedger измеряет энергопотребление компьюте�
 
 ## Установка
 
-1. Скачайте `WattLedger-Setup-v<версия>-x64.exe` из [релизов](https://github.com/krabovbereT/wattledger/releases/latest).
+1. Скачайте `WattLedger-Setup-v<версия>-x64.exe` из [релизов](https://github.com/KrabovbereT/wattledger/releases/latest).
 2. Запустите от администратора (появится окно Changelog).
 3. Служба `WattLedgerService` установится и запустится автоматически.
 4. Ярлык «WattLedger» — в меню «Пуск».
